@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { suggestProfessionalMatches, SuggestProfessionalMatchesInput, SuggestProfessionalMatchesOutput } from '@/ai/flows/suggest-professional-matches';
+import { suggestProfessionalMatches } from '@/ai/flows/suggest-professional-matches';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from './ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
@@ -21,12 +21,6 @@ const professionals = [
 ];
 
 type Professional = (typeof professionals)[0];
-
-async function getAiSuggestions(input: SuggestProfessionalMatchesInput): Promise<SuggestProfessionalMatchesOutput> {
-  "use server";
-  return await suggestProfessionalMatches(input);
-}
-
 
 export default function AiMatcher() {
     const [open, setOpen] = useState(false);
@@ -58,7 +52,7 @@ export default function AiMatcher() {
                 description: p.description
             })));
 
-            const result = await getAiSuggestions({ serviceRequest, availableProfessionalInfo });
+            const result = await suggestProfessionalMatches({ serviceRequest, availableProfessionalInfo });
 
             if (result.suggestedProfessionals && result.suggestedProfessionals.length > 0) {
               const suggested = professionals.filter(p => result.suggestedProfessionals.includes(p.id));
