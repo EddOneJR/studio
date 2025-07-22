@@ -1,12 +1,12 @@
 import UserAuthForm from '@/components/user-auth-form';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wrench } from 'lucide-react';
+import Image from 'next/image';
 
 export default function RegisterPage() {
   return (
     <div className="w-full max-w-md space-y-8">
       <div>
-        <Wrench className="mx-auto h-12 w-auto text-primary" />
+        <Image src="/logo.png" alt="Manutenção Conecta Logo" width={48} height={48} className="mx-auto" />
         <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-foreground">
           Crie sua conta
         </h2>

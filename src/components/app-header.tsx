@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Wrench } from 'lucide-react';
+import Image from 'next/image';
 
 export default function AppHeader() {
   return (
@@ -8,7 +8,7 @@ export default function AppHeader() {
       <div className="container flex h-14 items-center">
         <div className="mr-4 flex items-center">
           <Link href="/" className="mr-6 flex items-center space-x-2">
-            <Wrench className="h-6 w-6 text-primary" />
+            <Image src="/logo.png" alt="Manutenção Conecta Logo" width={32} height={32} />
             <span className="font-bold">Manutenção Conecta</span>
           </Link>
         </div>

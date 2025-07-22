@@ -14,8 +14,9 @@ import {
   SidebarTrigger,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { Wrench, LayoutDashboard, UserCircle, MessageSquare, LogOut, Settings } from "lucide-react";
+import { LayoutDashboard, UserCircle, MessageSquare, LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import Image from "next/image";
 
 export default function ClientLayout({
   children,
@@ -29,7 +30,7 @@ export default function ClientLayout({
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
-            <Wrench className="size-6 text-primary" />
+            <Image src="/logo.png" alt="Manutenção Conecta Logo" width={24} height={24} />
             <span className="text-lg font-semibold">Manutenção Conecta</span>
           </div>
         </SidebarHeader>
