@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'Manutenção Conecta',
+  title: 'Help3',
   description: 'Conectando profissionais de manutenção a clientes.',
 };
 

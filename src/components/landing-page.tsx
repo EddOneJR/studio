@@ -47,7 +47,7 @@ export default function LandingPage() {
             <div className="flex flex-col items-center justify-center space-y-4 text-center">
               <div className="space-y-2">
                 <div className="inline-block rounded-lg bg-muted px-3 py-1 text-sm">Nossos Benefícios</div>
-                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl font-headline">Por que escolher a Manutenção Conecta?</h2>
+                <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl font-headline">Por que escolher a Help3?</h2>
                 <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
                   Oferecemos uma plataforma completa para garantir que suas necessidades de manutenção sejam atendidas com excelência.
                 </p>
@@ -92,7 +92,7 @@ export default function LandingPage() {
         </section>
       </main>
       <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
-        <p className="text-xs text-muted-foreground">&copy; 2024 Manutenção Conecta. Todos os direitos reservados.</p>
+        <p className="text-xs text-muted-foreground">&copy; 2024 Help3. Todos os direitos reservados.</p>
       </footer>
     </div>
   );

@@ -8,8 +8,8 @@ export default function AppHeader() {
       <div className="container flex h-14 items-center">
         <div className="mr-4 flex items-center">
           <Link href="/" className="mr-6 flex items-center space-x-2">
-            <Image src="/logo.png" alt="Manutenção Conecta Logo" width={32} height={32} />
-            <span className="font-bold">Manutenção Conecta</span>
+            <Image src="/logo.png" alt="Help3 Logo" width={32} height={32} />
+            <span className="font-bold">Help3</span>
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">

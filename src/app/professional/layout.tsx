@@ -29,8 +29,8 @@ export default function ProfessionalLayout({
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-2 p-2">
-            <Image src="/logo.png" alt="Manutenção Conecta Logo" width={24} height={24} />
-            <span className="text-lg font-semibold">Manutenção Conecta</span>
+            <Image src="/logo.png" alt="Help3 Logo" width={24} height={24} />
+            <span className="text-lg font-semibold">Help3</span>
           </div>
         </SidebarHeader>
         <SidebarContent>
