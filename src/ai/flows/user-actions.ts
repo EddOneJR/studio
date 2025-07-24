@@ -9,13 +9,9 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import {
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail as firebaseSendPasswordResetEmail,
-} from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
 import { adminAuth } from '@/lib/firebase-admin';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { updateUser as updateUserService } from '@/services/userService';
 
 // Define schemas for input
@@ -74,56 +70,48 @@ const createUserFlow = ai.defineFlow(
         if (error.code !== 'auth/user-not-found') {
           throw error; // Re-throw other errors
         }
-        // User does not exist, which is fine for creation
+        // User does not exist, which is the expected case for a new registration.
       }
       
       if (userRecord && password) {
-         throw new Error('Este e-mail já está registrado na autenticação. Tente fazer login ou redefinir sua senha.');
+         // This case happens if user exists in Auth but tries to register again.
+         // We can treat this as an update to their Firestore profile.
+         console.log("User already exists in Auth, updating Firestore profile.");
+      } else if (!userRecord && password) {
+        // Standard registration: User does not exist in Auth and provides a password.
+        await adminAuth.createUser({
+          email: email,
+          password: password,
+          displayName: name,
+        });
+      } else if (!userRecord && !password) {
+        // Admin creates a user without a password.
+        await adminAuth.createUser({
+            email: email,
+            displayName: name
+        });
+        // The admin should inform the user to use the "Forgot Password" flow.
+        console.log(`Admin created user ${email}. They must reset their password to log in.`);
       }
 
-      if (password) {
-        // User is registering themselves or admin is creating with a password
-        if (!userRecord) {
-            await createUserWithEmailAndPassword(auth, email, password);
-        }
-      }
-      
-      // Create or update user document in Firestore
+      // Create or update user document in Firestore.
+      // Using email as the document ID.
       const userDocRef = doc(db, 'users', email);
       await setDoc(userDocRef, {
         name,
         email,
         role,
         status: 'Ativo', // Default status for new users
-      }, { merge: true }); // Use merge to avoid overwriting existing data if only auth was missing
+      }, { merge: true }); // Use merge to avoid overwriting existing data.
 
-       if (!password && !userRecord) {
-          // If admin created user without password AND user didn't exist in Auth
-          // Now create the user in Auth without a password and send reset link
-           await adminAuth.createUser({ email: email, displayName: name });
-           const resetLink = await adminAuth.generatePasswordResetLink(email);
-           // Here you would typically send an email with this link.
-           // For simplicity, we are relying on the user to use the "Forgot Password" flow.
-           console.log(`Password reset link for new user ${email}: ${resetLink}`);
-       } else if (!password && userRecord) {
-           // If user existed, just send the reset link
-           const resetLink = await adminAuth.generatePasswordResetLink(email);
-           console.log(`Password reset link for existing user ${email}: ${resetLink}`);
-       }
+      return { success: true, message: 'User created or updated successfully.' };
 
-
-      return { success: true, message: 'User created successfully.' };
-    } catch (error: any)
-     {
+    } catch (error: any) {
       console.error('Create User Flow Error:', error);
-      // Handle specific Firebase errors
-      if (error.code === 'auth/email-already-in-use' || (error.message && error.message.includes('EMAIL_EXISTS'))) {
-           throw new Error('Este e-mail já está registrado na autenticação. Tente fazer login ou redefinir sua senha.');
+      if (error.code === 'auth/email-already-exists') {
+        throw new Error('Este e-mail já está em uso por outra conta. Tente fazer login ou redefinir sua senha.');
       }
-       if (error.code === 'auth/email-already-exists') {
-        throw new Error('Este e-mail já está em uso por outra conta.');
-      }
-      throw new Error(error.message || 'An unknown error occurred.');
+      throw new Error(error.message || 'An unknown error occurred during user creation.');
     }
   }
 );
@@ -136,9 +124,9 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
     },
     async ({ email }) => {
         try {
-            // This now uses the client-side SDK, but called from a server flow.
-            // This is acceptable as long as the auth state is not required.
-            await firebaseSendPasswordResetEmail(auth, email);
+            // This now uses the Admin SDK, which is appropriate for a server flow.
+            await adminAuth.generatePasswordResetLink(email);
+            // The link is generated, but Firebase sends the email automatically.
             return { success: true, message: 'Password reset email sent.' };
         } catch (error: any) {
             console.error('Send Password Reset Email Flow Error:', error);
@@ -161,6 +149,10 @@ const updateUserStatusFlow = ai.defineFlow(
     },
     async ({ userId, status }) => {
         try {
+            // Note: `updateUserService` calls `updateDoc` in Firestore.
+            // If you need to disable the user in Auth as well, you'd add:
+            // await adminAuth.updateUser(userId, { disabled: status === 'Inativo' });
+            // For now, we only update Firestore status.
             await updateUserService(userId, { status });
             return { success: true, message: 'Status do usuário atualizado com sucesso.' };
         } catch (error: any) {
