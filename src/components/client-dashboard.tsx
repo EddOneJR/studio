@@ -90,6 +90,7 @@ export default function ClientDashboard() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+            <Button><Search className="mr-2 h-4 w-4" /> Pesquisar</Button>
             <Button variant="outline"><Filter className="mr-2 h-4 w-4" /> Filtros</Button>
             <AiMatcher />
           </div>
