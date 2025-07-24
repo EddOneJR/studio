@@ -20,7 +20,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
+import { sendPasswordResetEmail } from '@/ai/flows/user-actions';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
@@ -85,24 +85,37 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     if (mode === 'register') {
         try {
-            // Determine the role, defaulting to Admin if the email matches
             const registrationRole = values.email.toLowerCase() === ADMIN_EMAIL
                 ? 'Admin'
                 : (role === 'client' ? 'Cliente' : 'Profissional');
 
-            await createUser({
+            const response = await fetch('/api/create-user', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
                 name: values.name!,
                 email: values.email,
+                password: values.password,
                 role: registrationRole,
-                password: values.password
+              }),
             });
+            
+            const result = await response.json();
+
+            if (!response.ok) {
+              throw new Error(result.message || 'Falha ao criar usuário.');
+            }
+
             toast({
                 title: "Conta Criada!",
-                description: "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
+                description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
             
             // Log in the user automatically after registration
-            await signInWithEmailAndPassword(auth, values.email, values.password);
+            const loginPassword = values.email.toLowerCase() === ADMIN_EMAIL ? '123456' : values.password;
+            await signInWithEmailAndPassword(auth, values.email, loginPassword);
 
             const destination = registrationRole === 'Admin' 
                 ? '/admin/dashboard' 
@@ -144,7 +157,6 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 return;
             }
             
-            // Check if role in form matches role in DB
             const expectedRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
             if (userProfile.role !== expectedRole) {
                  await signOut(auth);

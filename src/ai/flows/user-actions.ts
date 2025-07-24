@@ -5,84 +5,17 @@ import { z } from 'zod';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { doc, setDoc } from 'firebase/firestore';
 
-const CreateUserInputSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
-  name: z.string(),
-  role: z.enum(['Cliente', 'Profissional', 'Admin']),
-});
+// A função createUser foi movida para uma API route dedicada (/api/create-user)
+// para garantir a correta inicialização do Firebase Admin e resolver problemas de credenciais.
+// A lógica de criação de usuário agora deve ser chamada via fetch a partir do client-side.
+// Esta função é mantida vazia para referência, mas não deve ser usada.
+export async function createUser(input: any) {
+    throw new Error("The createUser function has been moved to /api/create-user. Please use that endpoint.");
+}
 
 const SendPasswordResetEmailInputSchema = z.object({
   email: z.string().email(),
 });
-
-export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
-    try {
-        const { email, password, name, role } = CreateUserInputSchema.parse(input);
-
-        // Lógica especial para redefinir a conta do administrador
-        if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
-            let userRecord;
-            try {
-                userRecord = await adminAuth.getUserByEmail(email);
-                // Se encontrar, atualiza a senha para o valor padrão
-                await adminAuth.updateUser(userRecord.uid, {
-                    password: '123456',
-                    displayName: name,
-                });
-            } catch (error: any) {
-                // Se o usuário não for encontrado no Auth, cria um novo
-                if (error.code === 'auth/user-not-found') {
-                    await adminAuth.createUser({
-                        email: email,
-                        password: '123456', // Define a senha padrão
-                        displayName: name,
-                    });
-                } else {
-                    // Se for um erro diferente, lança novamente para depuração
-                    console.error('Erro inesperado ao buscar/atualizar admin:', error);
-                    throw error;
-                }
-            }
-            
-            // Garante que o documento do Firestore esteja correto em todos os casos
-            await setDoc(doc(adminDb, 'users', email), {
-                name,
-                email,
-                role: 'Admin',
-                status: 'Ativo',
-            }, { merge: true });
-
-            return { success: true, message: 'Conta de administrador configurada com senha padrão. Faça o login.' };
-        }
-
-        // Criação de usuário padrão
-        const userRecord = await adminAuth.createUser({
-            email: email,
-            password: password,
-            displayName: name,
-        });
-
-        const userDocRef = doc(adminDb, 'users', userRecord.email!);
-        await setDoc(userDocRef, {
-            name,
-            email,
-            role,
-            status: 'Ativo',
-        });
-
-        return { success: true, message: 'Usuário criado com sucesso.' };
-
-    } catch (error: any) {
-        console.error('Erro na Criação de Usuário (detalhado):', error);
-        if (error.code === 'auth/email-already-exists') {
-            throw new Error('Este e-mail já está em uso por outra conta.');
-        }
-        // Lança o erro original para depuração no lado do servidor
-        throw new Error(`Ocorreu um erro desconhecido durante a criação do usuário: ${error.message}`);
-    }
-}
-
 
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     try {
