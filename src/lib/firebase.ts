@@ -4,7 +4,7 @@ import { getFirestore } from 'firebase/firestore';
 import { getAuth } from "firebase/auth";
 import { getFunctions } from 'firebase/functions';
 
-// As variáveis de ambiente são prefixadas com NEXT_PUBLIC_ para serem expostas ao cliente/navegador.
+// As variáveis de ambiente são lidas do arquivo .env
 const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -16,7 +16,7 @@ const firebaseConfig: FirebaseOptions = {
 
 // Garante que a configuração existe antes de tentar inicializar.
 if (!firebaseConfig.apiKey) {
-    throw new Error("A configuração do Firebase no lado do cliente está ausente. Verifique as variáveis de ambiente.");
+    throw new Error("A configuração do Firebase no lado do cliente está ausente. Verifique se as variáveis de ambiente NEXT_PUBLIC_ estão definidas no arquivo .env");
 }
 
 // Inicializa o Firebase, evitando reinicializações múltiplas que causam erros.
