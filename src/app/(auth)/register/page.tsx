@@ -6,7 +6,7 @@ export default function RegisterPage() {
   return (
     <div className="w-full max-w-md space-y-8">
       <div>
-        <Image src="/logo.png" alt="Help3 Logo" width={48} height={48} className="mx-auto" />
+        <Image src="/logo.png" alt="Help3 Logo" width={64} height={64} className="mx-auto" />
         <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-foreground">
           Crie sua conta
         </h2>
