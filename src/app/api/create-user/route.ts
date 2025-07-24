@@ -19,6 +19,36 @@ export async function POST(req: NextRequest) {
     if (!email || !password || !name || !role) {
       return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes.' }, { status: 400 });
     }
+    
+    // Lógica especial para o novo administrador master
+    if (email.toLowerCase() === 'master@help3.com') {
+        let userRecord;
+        try {
+            userRecord = await adminAuth.getUserByEmail(email);
+            await adminAuth.updateUser(userRecord.uid, {
+                password: 'master123',
+                displayName: name,
+            });
+        } catch (error: any) {
+            if (error.code === 'auth/user-not-found') {
+                userRecord = await adminAuth.createUser({
+                    email: email,
+                    password: 'master123',
+                    displayName: name,
+                });
+            } else {
+                throw error;
+            }
+        }
+        await setDoc(doc(adminDb, 'users', userRecord.uid), {
+            name,
+            email,
+            role: 'Admin',
+            status: 'Ativo',
+        }, { merge: true });
+        return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Por favor, faça o login.' }, { status: 200 });
+    }
+
 
     // Lógica especial para o e-mail do administrador para redefinir o acesso
     if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
