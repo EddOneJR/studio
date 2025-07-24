@@ -113,12 +113,6 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     } else { // Login logic
         try {
-            if(values.email === "jjuniorfla2@gmail.com" && role !== 'admin'){
-                toast({ title: "Acesso Negado", description: "Utilize a aba de Admin para este e-mail.", variant: "destructive" });
-                setIsLoading(false);
-                return;
-            }
-
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
             const userProfile = await getUser(userCredential.user.email!);
@@ -146,7 +140,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                  await signOut(auth);
                  toast({
                     title: "Acesso Negado",
-                    description: `Este usuário não tem permissão de ${role}. Use a aba correta.`,
+                    description: `Este usuário não tem permissão de '${role}'. Use a aba correta.`,
                     variant: "destructive"
                 });
                 setIsLoading(false);
