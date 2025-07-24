@@ -23,12 +23,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
-                  <Button asChild size="lg">
-                    <Link href="/register">Buscar um Profissional</Link>
-                  </Button>
-                  <Button asChild size="lg" variant="outline">
-                    <Link href="/register">Sou um Profissional</Link>
-                  </Button>
+                 
                 </div>
               </div>
            </div>

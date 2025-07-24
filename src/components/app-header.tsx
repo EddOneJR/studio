@@ -10,9 +10,7 @@ export default function AppHeader() {
           <Image src="/logo.png" alt="Help3 Logo" width={80} height={80} />
         </Link>
         <div className="ml-auto flex items-center space-x-2">
-          <Button asChild>
-            <Link href="/register">Cadastre-se</Link>
-          </Button>
+          
         </div>
       </div>
     </header>
