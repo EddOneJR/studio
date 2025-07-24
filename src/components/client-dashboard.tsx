@@ -8,7 +8,7 @@ import { Search, Filter, Star, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import AiMatcher from './ai-matcher';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const professionals = [
   {
@@ -90,27 +90,28 @@ export default function ClientDashboard() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <Button variant="outline"><Filter className="mr-2 h-4 w-4" /> Filtros</Button>
             <Button><Search className="mr-2 h-4 w-4" /> Pesquisar</Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {serviceFilters.map(filter => (
-              <Button 
-                key={filter} 
-                variant={activeFilter === filter ? "default" : "outline"}
-                onClick={() => handleFilterClick(filter)}
-                className={activeFilter === filter ? 'bg-primary hover:bg-primary/90' : ''}
-              >
-                {filter}
-              </Button>
-            ))}
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline"><Filter className="mr-2 h-4 w-4" /> Filtros</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56">
+                    <DropdownMenuLabel>Filtrar por Serviço</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuRadioGroup value={activeFilter} onValueChange={handleFilterClick}>
+                        {serviceFilters.map(filter => (
+                            <DropdownMenuRadioItem key={filter} value={filter}>{filter}</DropdownMenuRadioItem>
+                        ))}
+                    </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardContent>
       </Card>
 
       <div>
         <h2 className="text-2xl font-bold tracking-tight mb-4">
-          {activeFilter === "Todos" && searchTerm === "" ? "Profissionais em Destaque" : "Resultados da Busca"}
+          {activeFilter === "Todos" && searchTerm === "" ? "Profissionais em Destaque" : `Resultados para "${searchTerm || activeFilter}"`}
         </h2>
         {filteredProfessionals.length > 0 ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
