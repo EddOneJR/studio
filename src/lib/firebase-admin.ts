@@ -13,13 +13,16 @@ if (!getApps().length) {
   // Em produção (como App Hosting), elas serão indefinidas e initializeApp()
   // usará as Credenciais Padrão do Aplicativo.
   if (privateKey && clientEmail) {
-    const serviceAccount = {
-      projectId,
-      privateKey: privateKey.replace(/\\n/g, '\n'), // Crucial para analisar do env
-      clientEmail,
-    };
+    // A chave privada do .env pode vir com literais '\n' em vez de novas linhas reais.
+    // É crucial substituí-los para que a chave seja analisada corretamente.
+    const formattedPrivateKey = privateKey.replace(/\\n/g, '\n');
+    
     adminApp = initializeApp({
-      credential: cert(serviceAccount),
+      credential: cert({
+        projectId,
+        privateKey: formattedPrivateKey,
+        clientEmail,
+      }),
     });
   } else {
     // Para ambientes de produção onde as variáveis não estão definidas.

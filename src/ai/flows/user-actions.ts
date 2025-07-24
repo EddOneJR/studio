@@ -63,20 +63,8 @@ const createUserFlow = ai.defineFlow(
     try {
       const { email, password, name, role } = input;
       
-      // Checa se o usuário já existe no Firebase Auth
-      try {
-        await adminAuth.getUserByEmail(email);
-        // Se o usuário existe, não podemos criar um novo. Lançamos um erro específico.
-        throw new Error('Este e-mail já está em uso por outra conta. Tente fazer login ou redefinir sua senha.');
-      } catch (error: any) {
-        // Se o erro for 'auth/user-not-found', significa que podemos prosseguir com a criação.
-        if (error.code !== 'auth/user-not-found') {
-          // Se for qualquer outro erro (ex: 'auth/email-already-exists' ou um erro de rede), lançamos ele.
-          throw error;
-        }
-      }
-
-      // Criar usuário no Firebase Auth se não existir
+      // Criar usuário no Firebase Auth. O SDK do Admin já verifica se o e-mail existe
+      // e lança um erro 'auth/email-already-exists' se for o caso.
       await adminAuth.createUser({
         email: email,
         password: password,
@@ -91,14 +79,14 @@ const createUserFlow = ai.defineFlow(
         email,
         role,
         status: 'Ativo', // Status padrão para novos usuários
-      }, { merge: true }); // Use merge para evitar sobrescrever dados existentes.
+      }, { merge: true });
 
       return { success: true, message: 'Usuário criado com sucesso.' };
 
     } catch (error: any) {
       console.error('Erro no Fluxo de Criação de Usuário:', error);
-       if (error.message.includes('e-mail já está em uso')) {
-        throw error;
+       if (error.code === 'auth/email-already-exists') {
+        throw new Error('Este e-mail já está em uso por outra conta.');
       }
       throw new Error(error.message || 'Ocorreu um erro desconhecido durante a criação do usuário.');
     }
@@ -123,7 +111,7 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
                 throw new Error('Nenhum usuário encontrado com este e-mail.');
              }
              if (error.code === 'auth/configuration-not-found') {
-                console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL.");
+                console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL no arquivo .env.");
                 throw new Error('Erro de configuração do servidor. Por favor, tente novamente mais tarde.');
              }
             throw new Error(error.message || 'Ocorreu um erro desconhecido.');
