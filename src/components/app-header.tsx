@@ -5,10 +5,10 @@ import Image from 'next/image';
 export default function AppHeader() {
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-14 items-center">
+      <div className="container flex h-16 items-center">
         <div className="mr-4 flex items-center">
           <Link href="/" className="mr-6 flex items-center">
-            <Image src="/logo.png" alt="Help3 Logo" width={40} height={40} />
+            <Image src="/logo.png" alt="Help3 Logo" width={50} height={50} />
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
