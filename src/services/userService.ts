@@ -19,25 +19,9 @@ const usersCol = collection(db, 'users');
 // Get a list of all users
 export async function getUsers(): Promise<User[]> {
   const userSnapshot = await getDocs(usersCol);
-  
   const users = userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 
-  // Check if admin master exists, if not, prepare to add it
-  const adminExists = users.some(u => u.email === 'jjuniorfla2@gmail.com');
-  if (!adminExists) {
-      const mockAdmin = { id: 'jjuniorfla2@gmail.com', name: 'Eduardo (Admin Master)', email: 'jjuniorfla2@gmail.com', role: 'Admin', status: 'Ativo' };
-      const userDocRef = doc(db, 'users', mockAdmin.id);
-      // We only set the document if it doesn't exist to avoid overwriting auth-created users
-      const userDoc = await getDoc(userDocRef);
-      if (!userDoc.exists()) {
-          await setDoc(userDocRef, { name: mockAdmin.name, email: mockAdmin.email, role: mockAdmin.role, status: mockAdmin.status });
-          // Re-fetch to include the new admin user
-          const newSnapshot = await getDocs(usersCol);
-          return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-      }
-  }
-
-  if (userSnapshot.empty) {
+  if (users.length === 0) {
      const mockUsers = [
       { id: 'joao.silva@example.com', name: 'João Silva (Exemplo)', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
       { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
@@ -48,9 +32,15 @@ export async function getUsers(): Promise<User[]> {
         const userDocRef = doc(db, 'users', user.id);
         await setDoc(userDocRef, { name: user.name, email: user.email, role: user.role, status: user.status });
     }
+     const adminUser = { id: 'jjuniorfla2@gmail.com', name: 'Eduardo (Admin Master)', email: 'jjuniorfla2@gmail.com', role: 'Admin', status: 'Ativo' };
+     const adminDocRef = doc(db, 'users', adminUser.id);
+     await setDoc(adminDocRef, { name: adminUser.name, email: adminUser.email, role: adminUser.role, status: adminUser.status });
+
+
     const newSnapshot = await getDocs(usersCol);
     return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
   }
+  
   return users;
 }
 
