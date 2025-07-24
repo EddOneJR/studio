@@ -113,14 +113,14 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
             
-            // Log in the user automatically after registration
-            const loginPassword = values.email.toLowerCase() === ADMIN_EMAIL ? '123456' : values.password;
-            await signInWithEmailAndPassword(auth, values.email, loginPassword);
-
-            const destination = registrationRole === 'Admin' 
-                ? '/admin/dashboard' 
-                : (registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard');
-            router.push(destination);
+            // For admin, just show message. For others, attempt to log in.
+            if(registrationRole === 'Admin') {
+                router.push('/login');
+            } else {
+                 await signInWithEmailAndPassword(auth, values.email, values.password);
+                 const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
+                 router.push(destination);
+            }
 
         } catch (error: any) {
             console.error("Error creating user: ", error);
@@ -137,11 +137,12 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
         try {
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
-            const userProfile = await getUser(userCredential.user.email!);
+            // For login, we need to get user ID from auth, not email.
+            const userProfile = await getUser(userCredential.user.uid);
 
             if (!userProfile) {
                 await signOut(auth);
-                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado.", variant: "destructive" });
+                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados.", variant: "destructive" });
                 setIsLoading(false);
                 return;
             }

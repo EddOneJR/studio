@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { getUsers, User, deleteUser as deleteUserService, updateUser } from '@/services/userService';
-import { createUser, sendPasswordResetEmail, updateUserStatus } from '@/ai/flows/user-actions';
+import { sendPasswordResetEmail, updateUserStatus } from '@/ai/flows/user-actions';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -56,6 +56,7 @@ export default function AdminUsersTable() {
   const filteredUsers = useMemo(() => {
     return users
       .filter(user => {
+        if (!user.status) return false; // Basic data integrity check
         const statusMatch = activeTab === 'ativos' ? user.status === 'Ativo' : user.status === 'Inativo';
         const roleMatch = roleFilter === 'all' || user.role === roleFilter;
         return statusMatch && roleMatch;
@@ -92,9 +93,14 @@ export default function AdminUsersTable() {
     setIsActionLoading(true);
     try {
       if (dialogMode === 'add') {
-        // In 'add' mode, we don't send a password. The flow handles it.
-        await createUser({ name, email, role, password: Math.random().toString(36).slice(-8) }); // Generate random pass, user will reset
-        toast({ title: "Usuário Criado!", description: `Um e-mail foi enviado para ${email} para definição de senha.` });
+         const response = await fetch('/api/create-user', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name, email, password: Math.random().toString(36).slice(-8), role }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.message);
+        toast({ title: "Usuário Criado!", description: `Um e-mail de boas-vindas foi enviado para ${email}.` });
       } else if (dialogMode === 'edit' && selectedUser) {
         await updateUser(selectedUser.id, { name, role });
         toast({ title: "Usuário atualizado com sucesso!" });
@@ -114,8 +120,9 @@ export default function AdminUsersTable() {
       if (!selectedUser) return;
       setIsActionLoading(true);
       try {
+          // Note: Deleting from Firestore only. Auth deletion needs a backend function.
           await deleteUserService(selectedUser.id);
-          toast({ title: "Usuário Excluído!", description: `${selectedUser.name} foi removido(a) da plataforma.` });
+          toast({ title: "Usuário Excluído!", description: `${selectedUser.name} foi removido(a) do banco de dados.` });
           await fetchUsers();
           setIsDialogOpen(false);
           resetForm();
@@ -216,7 +223,7 @@ export default function AdminUsersTable() {
                     ) : (
                         <DropdownMenuItem onClick={() => handleToggleUserStatus(user)}>Reativar</DropdownMenuItem>
                     )}
-                    <DropdownMenuItem className="text-red-600" onClick={() => openDialog('delete', user)}>Excluir</DropdownMenuItem>
+                    <DropdownMenuItem className="text-red-600" onClick={() => openDialog('delete', user)}>Excluir (DB)</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 </TableCell>
@@ -276,14 +283,14 @@ export default function AdminUsersTable() {
                     <DialogHeader>
                         <DialogTitle>Confirmar Exclusão</DialogTitle>
                         <DialogDescription>
-                            Tem certeza que deseja excluir o usuário <strong>{selectedUser.name}</strong>? Esta ação não pode ser desfeita e removerá o usuário da autenticação e do banco de dados.
+                            Tem certeza que deseja excluir o usuário <strong>{selectedUser.name}</strong>? Esta ação removerá o usuário do banco de dados, mas não da autenticação do Firebase.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
                         <Button variant="destructive" onClick={handleDeleteUser} disabled={isActionLoading}>
                             {isActionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Excluir
+                            Excluir do DB
                         </Button>
                     </DialogFooter>
                 </>

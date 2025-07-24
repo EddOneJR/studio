@@ -16,7 +16,7 @@ function initializeAdminApp() {
 
   if (!privateKey || !clientEmail) {
     console.error('Firebase Admin credentials are not set in environment variables.');
-    throw new Error('Server configuration error.');
+    throw new Error('Server configuration error: Firebase credentials not found.');
   }
 
   return initializeApp({
@@ -58,11 +58,13 @@ export async function POST(req: NextRequest) {
             displayName: name,
           });
         } else {
+          // Re-lança o erro para o catch principal
           throw error;
         }
       }
 
-      await setDoc(doc(adminDb, 'users', email), {
+      // Garante que o perfil no Firestore está correto
+      await setDoc(doc(adminDb, 'users', userRecord.uid), {
         name,
         email,
         role: 'Admin',
@@ -79,7 +81,7 @@ export async function POST(req: NextRequest) {
       displayName: name,
     });
 
-    await setDoc(doc(adminDb, 'users', userRecord.email!), {
+    await setDoc(doc(adminDb, 'users', userRecord.uid), {
       name,
       email,
       role,

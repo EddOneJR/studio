@@ -4,7 +4,7 @@ import { db } from '@/lib/firebase';
 import { updateUserStatus as updateUserStatusAction } from '@/ai/flows/user-actions';
 
 export interface User {
-  id: string; // ID do documento (geralmente e-mail)
+  id: string; // ID do documento (geralmente o UID do Auth)
   name: string;
   email: string;
   role: 'Cliente' | 'Profissional' | 'Admin';
@@ -23,7 +23,7 @@ export async function getUsers(): Promise<User[]> {
   return users;
 }
 
-// Obter um único usuário pelo seu ID (e-mail)
+// Obter um único usuário pelo seu ID (UID do Auth)
 export async function getUser(id: string): Promise<User | null> {
     if (!id) return null;
     const userDocRef = doc(db, 'users', id);
@@ -56,6 +56,8 @@ export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativ
 
 // Excluir um documento de usuário do Firestore
 export async function deleteUser(id: string): Promise<void> {
+    // Esta função deve ser chamada por uma função de servidor que também exclui o usuário do Auth.
+    // Apenas excluir do Firestore deixará um usuário órfão na autenticação.
     const userDoc = doc(db, 'users', id);
     await deleteDoc(userDoc);
 }
