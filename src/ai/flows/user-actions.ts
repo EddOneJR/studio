@@ -24,15 +24,23 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
         try {
             await adminAuth.getUserByEmail(email);
             // If the above line doesn't throw, user exists.
+            // We can update their Firestore data just in case, but the primary action is to throw.
+            const userDocRef = doc(adminDb, 'users', email);
+            await setDoc(userDocRef, {
+                name,
+                email,
+                role,
+                status: 'Ativo',
+            }, { merge: true });
             throw new Error('Este e-mail já está em uso por outra conta.');
         } catch (error: any) {
             // "user-not-found" is the expected error if the user does not exist, so we can proceed.
             if (error.code !== 'auth/user-not-found') {
-                throw error; // Re-throw other auth errors (e.g., connection issues)
+                throw error; // Re-throw other auth errors (e.g., connection issues or the one we threw above)
             }
         }
 
-        // Create user in Firebase Auth
+        // Create user in Firebase Auth only if they don't exist
         await adminAuth.createUser({
             email: email,
             password: password,
@@ -52,7 +60,11 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 
     } catch (error: any) {
         console.error('Erro na Criação de Usuário:', error);
-        throw new Error(error.message || 'Ocorreu um erro desconhecido durante a criação do usuário.');
+        // Ensure custom messages are passed through
+        if (error.message === 'Este e-mail já está em uso por outra conta.') {
+            throw error;
+        }
+        throw new Error('Ocorreu um erro desconhecido durante a criação do usuário.');
     }
 }
 
