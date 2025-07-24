@@ -63,7 +63,20 @@ const createUserFlow = ai.defineFlow(
     try {
       const { email, password, name, role } = input;
       
-      // Criar usuário no Firebase Auth
+      // Checa se o usuário já existe no Firebase Auth
+      try {
+        await adminAuth.getUserByEmail(email);
+        // Se o usuário existe, não podemos criar um novo. Lançamos um erro específico.
+        throw new Error('Este e-mail já está em uso por outra conta. Tente fazer login ou redefinir sua senha.');
+      } catch (error: any) {
+        // Se o erro for 'auth/user-not-found', significa que podemos prosseguir com a criação.
+        if (error.code !== 'auth/user-not-found') {
+          // Se for qualquer outro erro (ex: 'auth/email-already-exists' ou um erro de rede), lançamos ele.
+          throw error;
+        }
+      }
+
+      // Criar usuário no Firebase Auth se não existir
       await adminAuth.createUser({
         email: email,
         password: password,
@@ -84,8 +97,8 @@ const createUserFlow = ai.defineFlow(
 
     } catch (error: any) {
       console.error('Erro no Fluxo de Criação de Usuário:', error);
-      if (error.code === 'auth/email-already-exists') {
-        throw new Error('Este e-mail já está em uso por outra conta. Tente fazer login ou redefinir sua senha.');
+       if (error.message.includes('e-mail já está em uso')) {
+        throw error;
       }
       throw new Error(error.message || 'Ocorreu um erro desconhecido durante a criação do usuário.');
     }
@@ -100,10 +113,8 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
     },
     async ({ email }) => {
         try {
-            // Verificar se o usuário existe antes de tentar enviar um e-mail
-            await adminAuth.getUserByEmail(email);
+            // A chamada para generatePasswordResetLink já verifica se o usuário existe.
             // O link é gerado pelo Firebase e enviado automaticamente.
-            // Esta chamada não envia o email diretamente, mas o Firebase Auth lida com isso.
             await adminAuth.generatePasswordResetLink(email);
             return { success: true, message: 'E-mail de redefinição de senha enviado.' };
         } catch (error: any) {
