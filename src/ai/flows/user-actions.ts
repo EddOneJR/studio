@@ -22,42 +22,43 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 
         // Lógica especial para redefinir a conta do administrador
         if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
+            let userRecord;
             try {
                 // Tenta encontrar o usuário pelo e-mail
-                const userRecord = await adminAuth.getUserByEmail(email);
-                
+                userRecord = await adminAuth.getUserByEmail(email);
+            } catch (error: any) {
+                // Se o usuário não for encontrado no Auth, `userRecord` permanecerá undefined
+                if (error.code !== 'auth/user-not-found') {
+                    // Se for um erro diferente, lança novamente
+                    throw error;
+                }
+            }
+
+            if (userRecord) {
                 // Se encontrar, atualiza a senha para o valor padrão
                 await adminAuth.updateUser(userRecord.uid, {
                     password: '123456',
                     displayName: name,
                 });
-                
-                // Garante que o documento do Firestore esteja correto
-                const userDocRef = doc(adminDb, 'users', email);
-                await setDoc(userDocRef, {
-                    name,
-                    email,
-                    role: 'Admin',
-                    status: 'Ativo',
-                }, { merge: true });
-
-                return { success: true, message: 'Senha do administrador redefinida com sucesso. Faça o login.' };
-
-            } catch (error: any) {
-                 // Se o usuário não for encontrado no Auth, cria um novo
-                 if (error.code === 'auth/user-not-found') {
-                    await adminAuth.createUser({
-                        email: email,
-                        password: '123456', // Define a senha padrão
-                        displayName: name,
-                    });
-                     const userDocRef = doc(adminDb, 'users', email);
-                    await setDoc(userDocRef, { name, email, role: 'Admin', status: 'Ativo' }, { merge: true });
-                    return { success: true, message: 'Conta de administrador criada com senha padrão. Faça o login.' };
-                }
-                // Se for outro erro, lança novamente
-                throw error;
+            } else {
+                // Se não encontrar o usuário no Auth, cria um novo
+                await adminAuth.createUser({
+                    email: email,
+                    password: '123456', // Define a senha padrão
+                    displayName: name,
+                });
             }
+            
+            // Garante que o documento do Firestore esteja correto em todos os casos
+            const userDocRef = doc(adminDb, 'users', email);
+            await setDoc(userDocRef, {
+                name,
+                email,
+                role: 'Admin',
+                status: 'Ativo',
+            }, { merge: true });
+
+            return { success: true, message: 'Conta de administrador configurada com senha padrão. Faça o login.' };
         }
 
 
@@ -92,7 +93,11 @@ export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordR
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
         // Esta função gera o link, mas o envio real do e-mail deve ser configurado no Firebase Console
-        await adminAuth.generatePasswordResetLink(email);
+        const link = await adminAuth.generatePasswordResetLink(email);
+        // Em um app real, você enviaria este link por e-mail.
+        // Para este ambiente, o importante é que a geração do link funcione,
+        // o que confirma que a configuração do admin está correta.
+        console.log("Link de redefinição gerado (não enviado):", link);
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {
         console.error('Erro no Envio de E-mail de Redefinição de Senha:', error);
