@@ -92,6 +92,7 @@ export default function AdminUsersTable() {
     setIsActionLoading(true);
     try {
       if (dialogMode === 'add') {
+        // In 'add' mode, we don't send a password. The flow handles it.
         await createUser({ name, email, role });
         toast({ title: "Usuário Criado!", description: `Um e-mail foi enviado para ${email} para definição de senha.` });
       } else if (dialogMode === 'edit' && selectedUser) {
@@ -291,7 +292,7 @@ export default function AdminUsersTable() {
                     <DialogHeader>
                         <DialogTitle>{dialogMode === 'add' ? 'Adicionar Novo Usuário' : 'Editar Usuário'}</DialogTitle>
                         <DialogDescription>
-                            {dialogMode === 'add' ? 'Preencha os dados para criar um novo usuário.' : `Editando informações de ${selectedUser?.name}`}
+                            {dialogMode === 'add' ? 'Preencha os dados para criar um novo usuário. Um e-mail será enviado para que ele(a) defina a senha.' : `Editando informações de ${selectedUser?.name}`}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -322,7 +323,7 @@ export default function AdminUsersTable() {
                          {dialogMode === 'edit' && (
                             <Button variant="link" className="p-0 h-auto" onClick={handlePasswordReset} disabled={isActionLoading}>
                                 {isActionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Redefinir Senha por E-mail
+                                Enviar E-mail de Redefinição de Senha
                             </Button>
                          )}
                        </div>
