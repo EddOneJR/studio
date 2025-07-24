@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
     // Validação dos campos obrigatórios
     if (!email || !password || !name || !role) {
-      return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes.' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes: nome, email, senha e função são necessários.' }, { status: 400 });
     }
     
     // Lógica especial para o novo administrador master
@@ -107,11 +107,11 @@ export async function POST(req: NextRequest) {
     console.error('Erro em /api/create-user:', error);
 
     // Retorna uma mensagem de erro genérica mas informativa como uma resposta JSON válida
-    let message = 'Ocorreu um erro desconhecido.';
+    let message = 'Ocorreu um erro desconhecido ao processar sua solicitação.';
      if (error.code === 'auth/email-already-exists') {
       message = 'Este e-mail já está em uso por outra conta.';
-    } else if (error.code === 'auth/configuration-not-found') {
-      message = 'Erro de configuração do servidor: Credenciais do Firebase não encontradas para a rota da API.';
+    } else if (error.code === 'auth/configuration-not-found' || error.message.includes('insufficient permission')) {
+      message = 'Erro de configuração do servidor: Credenciais do Firebase Admin inválidas ou não encontradas.';
     }
     
     return NextResponse.json({ success: false, message }, { status: 500 });
