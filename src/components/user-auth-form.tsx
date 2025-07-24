@@ -20,8 +20,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { sendPasswordResetEmail } from '@/ai/flows/user-actions';
-import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail as sendFirebasePasswordResetEmail } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Label } from './ui/label';
@@ -66,12 +65,16 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
     }
     setIsLoading(true);
     try {
-      await sendPasswordResetEmail({ email: resetEmail });
+      await sendFirebasePasswordResetEmail(auth, resetEmail);
       toast({ title: "E-mail enviado!", description: "Verifique sua caixa de entrada para redefinir sua senha." });
       setIsForgotPasswordOpen(false);
       setResetEmail('');
     } catch (error: any) {
-      toast({ title: "Erro ao enviar e-mail", description: error.message, variant: "destructive" });
+      let errorMessage = "Ocorreu um erro desconhecido.";
+       if (error.code === 'auth/user-not-found') {
+            errorMessage = 'Nenhum usuário encontrado com este e-mail.';
+        }
+      toast({ title: "Erro ao enviar e-mail", description: errorMessage, variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
