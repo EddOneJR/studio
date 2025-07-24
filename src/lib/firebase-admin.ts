@@ -12,8 +12,8 @@ if (getApps().length === 0) {
     const serviceAccount: ServiceAccount = {
       projectId: firebaseAdminConfig.projectId,
       // The `replace` is crucial for parsing the private key from an environment variable.
-      privateKey: firebaseAdminConfig.privateKey!.replace(/\\n/g, '\n'),
-      clientEmail: firebaseAdminConfig.clientEmail!,
+      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
     };
     adminApp = initializeApp({
       credential: cert(serviceAccount),

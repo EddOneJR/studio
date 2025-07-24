@@ -32,7 +32,6 @@ export async function getUser(id: string): Promise<User | null> {
     if (userSnapshot.exists()) {
         return { id: userSnapshot.id, ...userSnapshot.data() } as User;
     } else {
-        console.warn(`User with id ${id} not found.`);
         return null;
     }
 }
