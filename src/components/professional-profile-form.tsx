@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState } from 'react';
-import { Loader2, PlusCircle } from 'lucide-react';
+import { Loader2, PlusCircle, Check, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Checkbox } from './ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { ScrollArea } from './ui/scroll-area';
+import { cn } from '@/lib/utils';
 
 const initialServices = [
   { id: 'eletrica', label: 'Serviços Elétricos' },
@@ -34,9 +36,13 @@ const profileSchema = z.object({
 
 export default function ProfessionalProfileForm() {
   const [isLoading, setIsLoading] = useState(false);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isAddServiceDialogOpen, setIsAddServiceDialogOpen] = useState(false);
   const [newService, setNewService] = useState("");
   const [availableServices, setAvailableServices] = useState(initialServices);
+
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [editingServiceLabel, setEditingServiceLabel] = useState("");
+
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -54,12 +60,11 @@ export default function ProfessionalProfileForm() {
       const newServiceId = newService.toLowerCase().replace(/\s+/g, '-');
       if (!availableServices.some(s => s.id === newServiceId)) {
         setAvailableServices([...availableServices, { id: newServiceId, label: newService }]);
-        // Automatically select the new service for the professional
         const currentServices = form.getValues("services");
         form.setValue("services", [...currentServices, newServiceId]);
       }
       setNewService("");
-      setIsDialogOpen(false);
+      setIsAddServiceDialogOpen(false);
       toast({
         title: "Serviço Adicionado!",
         description: `O serviço "${newService}" foi adicionado à sua lista.`,
@@ -67,11 +72,35 @@ export default function ProfessionalProfileForm() {
     }
   }
 
+  function handleEditService(service: { id: string; label: string; }) {
+    setEditingServiceId(service.id);
+    setEditingServiceLabel(service.label);
+  }
+
+  function handleCancelEdit() {
+    setEditingServiceId(null);
+    setEditingServiceLabel("");
+  }
+
+  function handleSaveService() {
+    if (!editingServiceId || editingServiceLabel.trim() === "") return;
+
+    setAvailableServices(prev =>
+      prev.map(s =>
+        s.id === editingServiceId ? { ...s, label: editingServiceLabel.trim() } : s
+      )
+    );
+    toast({
+      title: "Serviço Atualizado!",
+      description: `O nome do serviço foi alterado para "${editingServiceLabel.trim()}".`,
+    });
+    handleCancelEdit();
+  }
+
 
   function onSubmit(values: z.infer<typeof profileSchema>) {
     setIsLoading(true);
     console.log(values);
-    // Here you would typically also save the `availableServices` list if it's managed globally
     console.log("Serviços disponíveis atualizados:", availableServices);
     setTimeout(() => {
       setIsLoading(false);
@@ -156,10 +185,10 @@ export default function ProfessionalProfileForm() {
                   <div>
                     <FormLabel className="text-base">Serviços Oferecidos</FormLabel>
                     <FormDescription>
-                      Selecione os serviços que você realiza ou adicione um novo.
+                      Selecione os serviços que você realiza, edite ou adicione novos.
                     </FormDescription>
                   </div>
-                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                  <Dialog open={isAddServiceDialogOpen} onOpenChange={setIsAddServiceDialogOpen}>
                     <DialogTrigger asChild>
                       <Button variant="outline" size="sm">
                         <PlusCircle className="mr-2 h-4 w-4" />
@@ -182,48 +211,74 @@ export default function ProfessionalProfileForm() {
                         />
                       </div>
                       <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                        <Button variant="outline" onClick={() => setIsAddServiceDialogOpen(false)}>Cancelar</Button>
                         <Button onClick={handleAddService}>Adicionar</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
                 </div>
               </div>
-              <div className="grid md:grid-cols-3 gap-4">
-                {availableServices.map((item) => (
-                  <FormField
-                    key={item.id}
-                    control={form.control}
-                    name="services"
-                    render={({ field }) => {
-                      return (
-                        <FormItem
-                          key={item.id}
-                          className="flex flex-row items-start space-x-3 space-y-0"
-                        >
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value?.includes(item.id)}
-                              onCheckedChange={(checked) => {
-                                return checked
-                                  ? field.onChange([...field.value, item.id])
-                                  : field.onChange(
-                                      field.value?.filter(
-                                        (value) => value !== item.id
-                                      )
-                                    )
-                              }}
+              <ScrollArea className={cn(availableServices.length > 6 ? "h-60" : "", "w-full rounded-md border p-4")}>
+                <div className="grid md:grid-cols-3 gap-4">
+                  {availableServices.map((item) => (
+                    <div key={item.id} className="group flex items-center justify-between rounded-md p-2 hover:bg-muted/50">
+                      {editingServiceId === item.id ? (
+                        <div className="flex w-full items-center gap-2">
+                           <Input
+                              value={editingServiceLabel}
+                              onChange={(e) => setEditingServiceLabel(e.target.value)}
+                              className="h-8 flex-grow"
+                              autoFocus
                             />
-                          </FormControl>
-                          <FormLabel className="font-normal">
-                            {item.label}
-                          </FormLabel>
-                        </FormItem>
-                      )
-                    }}
-                  />
-                ))}
-              </div>
+                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-accent" onClick={handleSaveService}>
+                                <Check className="h-4 w-4" />
+                            </Button>
+                             <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={handleCancelEdit}>
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+                      ) : (
+                        <FormField
+                          control={form.control}
+                          name="services"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value?.includes(item.id)}
+                                  onCheckedChange={(checked) => {
+                                    return checked
+                                      ? field.onChange([...field.value, item.id])
+                                      : field.onChange(
+                                          field.value?.filter(
+                                            (value) => value !== item.id
+                                          )
+                                        )
+                                  }}
+                                />
+                              </FormControl>
+                              <FormLabel className="font-normal">
+                                {item.label}
+                              </FormLabel>
+                            </FormItem>
+                          )}
+                        />
+                      )}
+                       {editingServiceId !== item.id && (
+                          <Button 
+                            type="button" 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => handleEditService(item)}
+                           >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                       )}
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
               <FormMessage />
             </FormItem>
           )}
