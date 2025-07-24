@@ -42,6 +42,8 @@ const registerSchema = formSchema.extend({
     name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
+const ADMIN_EMAIL = 'jjuniorfla2@gmail.com';
+
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -83,10 +85,15 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     if (mode === 'register') {
         try {
+            // Determine the role, defaulting to Admin if the email matches
+            const registrationRole = values.email === ADMIN_EMAIL
+                ? 'Admin'
+                : (role === 'client' ? 'Cliente' : 'Profissional');
+
             await createUser({
                 name: values.name!,
                 email: values.email,
-                role: role === 'client' ? 'Cliente' : 'Profissional',
+                role: registrationRole,
                 password: values.password
             });
             toast({
@@ -97,7 +104,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             // Log in the user automatically after registration
             await signInWithEmailAndPassword(auth, values.email, values.password);
 
-            const destination = role === 'client' ? '/client/dashboard' : '/professional/dashboard';
+            const destination = registrationRole === 'Admin' 
+                ? '/admin/dashboard' 
+                : (registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard');
             router.push(destination);
 
         } catch (error: any) {
@@ -136,7 +145,8 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             }
             
             // Check if role in form matches role in DB
-            if (userProfile.role.toLowerCase() !== role) {
+            const expectedRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
+            if (userProfile.role !== expectedRole) {
                  await signOut(auth);
                  toast({
                     title: "Acesso Negado",
@@ -153,12 +163,10 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
         } catch (error: any) {
              let errorMessage = "E-mail ou senha inválidos.";
-            if (error.code === 'auth/user-not-found') {
+            if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
                 errorMessage = "Nenhum usuário encontrado com este e-mail.";
-            } else if (error.code === 'auth/wrong-password') {
+            } else if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
                 errorMessage = "Senha incorreta. Tente novamente.";
-            } else if (error.code === 'auth/invalid-credential') {
-                 errorMessage = "Credenciais inválidas. Verifique seu e-mail e senha.";
             }
             toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
         } finally {
