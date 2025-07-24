@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -14,7 +15,7 @@ import {
   SidebarTrigger,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, UserCircle, MessageSquare, LogOut, Settings } from "lucide-react";
+import { LayoutDashboard, UserCircle, MessageSquare, LogOut, Settings, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 
@@ -40,6 +41,14 @@ export default function ClientLayout({
                 <Link href="/client/dashboard">
                   <LayoutDashboard />
                   Dashboard
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/client/services")}>
+                <Link href="/client/services">
+                  <Wrench />
+                  Meus Serviços
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
