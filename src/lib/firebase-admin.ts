@@ -1,5 +1,5 @@
 
-import { initializeApp, getApps, getApp, ServiceAccount } from 'firebase-admin/app';
+import { initializeApp, getApps, getApp, ServiceAccount, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -14,11 +14,7 @@ const serviceAccount: ServiceAccount = {
 
 const adminApp = !getApps().length
   ? initializeApp({
-      credential: {
-        projectId: serviceAccount.projectId,
-        clientEmail: serviceAccount.clientEmail,
-        privateKey: serviceAccount.privateKey,
-      },
+      credential: cert(serviceAccount),
     })
   : getApp();
 
