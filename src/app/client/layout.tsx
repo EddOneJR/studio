@@ -30,7 +30,7 @@ export default function ClientLayout({
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center justify-center p-2">
-            <Image src="/logo.png" alt="Help3 Logo" width={40} height={40} />
+            <Image src="/logo.png" alt="Help3 Logo" width={80} height={80} />
           </div>
         </SidebarHeader>
         <SidebarContent>
