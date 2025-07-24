@@ -29,7 +29,8 @@ export async function getUsers(): Promise<User[]> {
         const userDocRef = doc(db, 'users', user.id);
         await setDoc(userDocRef, { name: user.name, email: user.email, role: user.role, status: user.status });
     }
-    return mockUsers;
+    const newSnapshot = await getDocs(usersCol);
+    return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
   }
   return userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 }
