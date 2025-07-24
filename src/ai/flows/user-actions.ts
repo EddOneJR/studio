@@ -21,6 +21,8 @@ export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordR
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
         const link = await adminAuth.generatePasswordResetLink(email);
+        // Em um app real, você enviaria este link por e-mail.
+        // Por enquanto, apenas logamos no console para fins de depuração.
         console.log("Link de redefinição gerado (não enviado):", link);
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {

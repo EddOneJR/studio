@@ -1,13 +1,15 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { initializeApp, getApps, getApp, cert, App } from 'firebase-admin/app';
+import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, doc, setDoc } from 'firebase-admin/firestore';
 
-// Função para inicializar o Firebase Admin
-function initializeAdminApp() {
-  if (getApps().length > 0) {
-    return getApp();
+// Função de inicialização dedicada para garantir que a API Route tenha seu próprio escopo seguro.
+function initializeApiAdminApp() {
+  const appName = 'firebase-admin-api-route';
+  const existingApp = getApps().find(app => app.name === appName);
+  if (existingApp) {
+    return existingApp;
   }
 
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
@@ -15,8 +17,8 @@ function initializeAdminApp() {
   const projectId = process.env.GCLOUD_PROJECT || 'help3-htgh1';
 
   if (!privateKey || !clientEmail) {
-    console.error('Firebase Admin credentials are not set in environment variables.');
-    throw new Error('Server configuration error: Firebase credentials not found.');
+    console.error('API ROUTE ERROR: Firebase Admin credentials are not set in environment variables.');
+    throw new Error('Server configuration error: Firebase credentials not found for API route.');
   }
 
   return initializeApp({
@@ -25,12 +27,13 @@ function initializeAdminApp() {
       privateKey,
       clientEmail,
     }),
-  });
+  }, appName);
 }
+
 
 export async function POST(req: NextRequest) {
   try {
-    const adminApp = initializeAdminApp();
+    const adminApp = initializeApiAdminApp();
     const adminAuth = getAuth(adminApp);
     const adminDb = getFirestore(adminApp);
 
@@ -41,16 +44,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing required fields.' }, { status: 400 });
     }
 
-    // Lógica especial para o administrador
+    // Lógica especial para o administrador para redefinir o acesso
     if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
       let userRecord;
       try {
+        // Tenta buscar o usuário pelo e-mail
         userRecord = await adminAuth.getUserByEmail(email);
+        // Se encontrar, força a atualização da senha e do nome
         await adminAuth.updateUser(userRecord.uid, {
           password: '123456',
           displayName: name,
         });
       } catch (error: any) {
+        // Se não encontrar, cria o usuário do zero com a senha padrão
         if (error.code === 'auth/user-not-found') {
           userRecord = await adminAuth.createUser({
             email: email,
@@ -58,12 +64,12 @@ export async function POST(req: NextRequest) {
             displayName: name,
           });
         } else {
-          // Re-lança o erro para o catch principal
+          // Se for outro erro, lança para o catch principal
           throw error;
         }
       }
 
-      // Garante que o perfil no Firestore está correto
+      // Garante que o perfil no Firestore está correto e ativo
       await setDoc(doc(adminDb, 'users', userRecord.uid), {
         name,
         email,
@@ -92,11 +98,9 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('Error in /api/create-user:', error);
-    let message = 'An unknown error occurred.';
+    let message = error.message || 'An unknown error occurred.';
     if (error.code === 'auth/email-already-exists') {
       message = 'This email is already in use by another account.';
-    } else if (error.message) {
-      message = error.message;
     }
     return NextResponse.json({ success: false, message }, { status: 500 });
   }
