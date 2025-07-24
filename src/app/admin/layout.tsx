@@ -29,9 +29,8 @@ export default function AdminLayout({
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
-          <div className="flex items-center gap-2 p-2">
-            <Image src="/logo.png" alt="Help3 Logo" width={32} height={32} />
-            <span className="text-lg font-semibold">Help3</span>
+          <div className="flex items-center justify-center p-2">
+            <Image src="/logo.png" alt="Help3 Logo" width={40} height={40} />
           </div>
         </SidebarHeader>
         <SidebarContent>

@@ -7,9 +7,8 @@ export default function AppHeader() {
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 items-center">
         <div className="mr-4 flex items-center">
-          <Link href="/" className="mr-6 flex items-center space-x-2">
+          <Link href="/" className="mr-6 flex items-center">
             <Image src="/logo.png" alt="Help3 Logo" width={40} height={40} />
-            <span className="font-bold">Help3</span>
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
