@@ -93,7 +93,7 @@ const createUserFlow = ai.defineFlow(
       console.error('Create User Flow Error:', error);
       // Handle specific Firebase errors
       if (error.code === 'auth/email-already-in-use') {
-          throw new Error('Este e-mail já está em uso por outra conta.');
+          throw new Error('Este e-mail já está registrado na autenticação. Tente fazer login ou redefinir sua senha.');
       }
       throw new Error(error.message || 'An unknown error occurred.');
     }

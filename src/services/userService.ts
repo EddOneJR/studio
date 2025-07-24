@@ -20,27 +20,6 @@ const usersCol = collection(db, 'users');
 export async function getUsers(): Promise<User[]> {
   const userSnapshot = await getDocs(usersCol);
   const users = userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-
-  if (users.length === 0) {
-     const mockUsers = [
-      { id: 'joao.silva@example.com', name: 'João Silva (Exemplo)', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
-      { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
-      { id: 'maria.oliveira@example.com', name: 'Maria Oliveira (Exemplo)', email: 'maria.oliveira@example.com', role: 'Cliente', status: 'Inativo' },
-    ];
-    // Populate the database with mock data for the first time
-    for (const user of mockUsers) {
-        const userDocRef = doc(db, 'users', user.id);
-        await setDoc(userDocRef, { name: user.name, email: user.email, role: user.role, status: user.status });
-    }
-     const adminUser = { id: 'jjuniorfla2@gmail.com', name: 'Eduardo (Admin Master)', email: 'jjuniorfla2@gmail.com', role: 'Admin', status: 'Ativo' };
-     const adminDocRef = doc(db, 'users', adminUser.id);
-     await setDoc(adminDocRef, { name: adminUser.name, email: adminUser.email, role: adminUser.role, status: adminUser.status });
-
-
-    const newSnapshot = await getDocs(usersCol);
-    return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-  }
-  
   return users;
 }
 
@@ -54,13 +33,6 @@ export async function getUser(id: string): Promise<User | null> {
         return { id: userSnapshot.id, ...userSnapshot.data() } as User;
     } else {
         console.warn(`User with id ${id} not found.`);
-        // Returning a mock for the example user to work
-        if (id === "carlos.andrade@example.com") {
-             const mockUser = { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo', bio: 'Técnico experiente em diversas áreas.', phone: '(11) 98765-4321', services: ['eletrica', 'encanamento'] };
-             const userDocRef = doc(db, 'users', mockUser.id);
-             await setDoc(userDocRef, { name: mockUser.name, email: mockUser.email, role: mockUser.role, status: mockUser.status, bio: mockUser.bio, phone: mockUser.phone, services: mockUser.services });
-             return mockUser;
-        }
         return null;
     }
 }
