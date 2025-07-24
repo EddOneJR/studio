@@ -1,14 +1,7 @@
 
-// The .env.local file is automatically loaded by Next.js.
-// This file can be used for other shared configurations if needed.
+// O arquivo .env.local é carregado automaticamente pelo Next.js.
+// Este arquivo é mantido para consistência, mas a lógica de configuração
+// do admin foi movida para firebase-admin.ts para garantir que as
+// variáveis de ambiente sejam lidas no contexto correto.
 
-// Ensure the project is set for Genkit environment before any other imports
-if (!process.env.GCLOUD_PROJECT) {
-  process.env.GCLOUD_PROJECT = 'help3-htgh1';
-}
-
-export const firebaseAdminConfig = {
-  projectId: process.env.GCLOUD_PROJECT,
-  privateKey: process.env.FIREBASE_PRIVATE_KEY,
-  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-};
+// Nenhuma configuração explícita é necessária aqui agora.

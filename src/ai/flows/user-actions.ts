@@ -87,11 +87,7 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
-        // Esta função gera o link, mas o envio real do e-mail deve ser configurado no Firebase Console
         const link = await adminAuth.generatePasswordResetLink(email);
-        // Em um app real, você enviaria este link por e-mail.
-        // Para este ambiente, o importante é que a geração do link funcione,
-        // o que confirma que a configuração do admin está correta.
         console.log("Link de redefinição gerado (não enviado):", link);
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {
