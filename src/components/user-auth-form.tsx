@@ -42,8 +42,6 @@ const registerSchema = formSchema.extend({
     name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
-const ADMIN_EMAIL = 'jjuniorfla2@gmail.com';
-
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -85,9 +83,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     if (mode === 'register') {
         try {
-            const registrationRole = values.email.toLowerCase() === ADMIN_EMAIL
-                ? 'Admin'
-                : (role === 'client' ? 'Cliente' : 'Profissional');
+            const registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
 
             const response = await fetch('/api/create-user', {
               method: 'POST',
@@ -114,7 +110,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             });
             
             // For admin, just show message. For others, attempt to log in.
-            if(registrationRole === 'Admin') {
+            if(values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
                 router.push('/login');
             } else {
                  await signInWithEmailAndPassword(auth, values.email, values.password);
@@ -123,10 +119,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             }
 
         } catch (error: any) {
-            console.error("Error creating user: ", error);
             toast({
                 title: "Erro ao cadastrar",
-                description: error.message || "Não foi possível criar sua conta. Tente novamente.",
+                description: error.message,
                 variant: "destructive",
             });
         } finally {
@@ -137,12 +132,12 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
         try {
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
-            // For login, we need to get user ID from auth, not email.
+            // Use the UID from the successful auth credential to get the user profile. This is more secure.
             const userProfile = await getUser(userCredential.user.uid);
 
             if (!userProfile) {
                 await signOut(auth);
-                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados.", variant: "destructive" });
+                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado. Entre em contato com o suporte.", variant: "destructive" });
                 setIsLoading(false);
                 return;
             }
