@@ -15,7 +15,7 @@ import {
   SidebarTrigger,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Construction, LogOut, Settings, MapPin } from "lucide-react";
+import { LayoutDashboard, Users, Construction, LogOut, Settings, MapPin, FileText } from "lucide-react";
 import Image from "next/image";
 
 export default function AdminLayout({
@@ -56,6 +56,14 @@ export default function AdminLayout({
                 <Link href="/admin/services">
                   <Construction />
                   Serviços
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+             <SidebarMenuItem>
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/admin/reports")}>
+                <Link href="/admin/reports">
+                  <FileText />
+                  Relatórios
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
