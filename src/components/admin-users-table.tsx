@@ -1,20 +1,21 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { MoreHorizontal, PlusCircle, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { getUsers, User, deleteUser as deleteUserService } from '@/services/userService';
+import { getUsers, User, deleteUser as deleteUserService, updateUserStatus as updateUserStatusService } from '@/services/userService';
 import { createUser } from '@/ai/flows/user-actions';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 
 export default function AdminUsersTable() {
@@ -23,6 +24,8 @@ export default function AdminUsersTable() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit' | 'delete'>('add');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState('ativos');
+
 
   // Form state
   const [name, setName] = useState('');
@@ -47,6 +50,13 @@ export default function AdminUsersTable() {
   useEffect(() => {
     fetchUsers();
   }, []);
+
+  const filteredUsers = useMemo(() => {
+    if (activeTab === 'ativos') {
+        return users.filter(user => user.status === 'Ativo');
+    }
+    return users.filter(user => user.status === 'Inativo');
+  }, [users, activeTab]);
 
   const resetForm = () => {
     setSelectedUser(null);
@@ -112,6 +122,92 @@ export default function AdminUsersTable() {
       }
   };
 
+  const handleToggleUserStatus = async (user: User) => {
+    const newStatus = user.status === 'Ativo' ? 'Inativo' : 'Ativo';
+    const actionText = newStatus === 'Inativo' ? 'inativar' : 'reativar';
+
+    if (!window.confirm(`Tem certeza que deseja ${actionText} o usuário ${user.name}?`)) {
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+        await updateUserStatusService(user.id, newStatus);
+        toast({ title: "Status Alterado!", description: `O usuário ${user.name} foi ${actionText === 'inativar' ? 'inativado' : 'reativado'} com sucesso.` });
+        await fetchUsers();
+    } catch (error: any) {
+        toast({ title: `Erro ao ${actionText}`, description: error.message, variant: "destructive" });
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
+  const renderTable = (data: User[]) => (
+     <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Nome</TableHead>
+          <TableHead>Função</TableHead>
+          <TableHead className="hidden md:table-cell">Status</TableHead>
+          <TableHead>
+            <span className="sr-only">Ações</span>
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {isLoading && !users.length ? (
+          <TableRow>
+            <TableCell colSpan={4} className="text-center">
+              <div className="flex justify-center items-center">
+                <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                Carregando usuários...
+              </div>
+            </TableCell>
+          </TableRow>
+        ) : data.length === 0 ? (
+           <TableRow>
+             <TableCell colSpan={4} className="text-center">
+               Nenhum usuário encontrado.
+             </TableCell>
+           </TableRow>
+        ) : (
+            data.map(user => (
+            <TableRow key={user.id}>
+                <TableCell className="font-medium">{user.name}<div className="text-sm text-muted-foreground md:hidden">{user.email}</div></TableCell>
+                <TableCell>
+                <Badge variant="outline">{user.role}</Badge>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">
+                <Badge variant={user.status === 'Ativo' ? 'default' : user.status === 'Pendente' ? 'secondary' : 'destructive'} 
+                className={user.status === 'Ativo' ? 'bg-accent text-accent-foreground hover:bg-accent/80' : ''}>{user.status}</Badge>
+                </TableCell>
+                <TableCell>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                    <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isLoading}>
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Toggle menu</span>
+                    </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Ações</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => openDialog('edit', user)}>Editar</DropdownMenuItem>
+                    {user.status === 'Ativo' ? (
+                        <DropdownMenuItem onClick={() => handleToggleUserStatus(user)}>Inativar</DropdownMenuItem>
+                    ) : (
+                        <DropdownMenuItem onClick={() => handleToggleUserStatus(user)}>Reativar</DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem className="text-red-600" onClick={() => openDialog('delete', user)}>Excluir</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                </TableCell>
+            </TableRow>
+            ))
+        )}
+      </TableBody>
+    </Table>
+  )
+
 
   return (
     <Card>
@@ -128,66 +224,16 @@ export default function AdminUsersTable() {
                 </span>
             </Button>
         </div>
+         <Tabs value={activeTab} onValueChange={setActiveTab} className="pt-4">
+            <TabsList>
+                <TabsTrigger value="ativos">Ativos</TabsTrigger>
+                <TabsTrigger value="inativos">Inativos</TabsTrigger>
+            </TabsList>
+        </Tabs>
       </CardHeader>
       <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nome</TableHead>
-              <TableHead>Função</TableHead>
-              <TableHead className="hidden md:table-cell">Status</TableHead>
-              <TableHead>
-                <span className="sr-only">Ações</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && !users.length ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center">
-                  <div className="flex justify-center items-center">
-                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
-                    Carregando usuários...
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : users.length === 0 ? (
-               <TableRow>
-                 <TableCell colSpan={4} className="text-center">
-                   Nenhum usuário encontrado.
-                 </TableCell>
-               </TableRow>
-            ) : (
-                users.map(user => (
-                <TableRow key={user.id}>
-                    <TableCell className="font-medium">{user.name}<div className="text-sm text-muted-foreground md:hidden">{user.email}</div></TableCell>
-                    <TableCell>
-                    <Badge variant="outline">{user.role}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                    <Badge variant={user.status === 'Ativo' ? 'default' : user.status === 'Pendente' ? 'secondary' : 'destructive'} 
-                    className={user.status === 'Ativo' ? 'bg-accent text-accent-foreground hover:bg-accent/80' : ''}>{user.status}</Badge>
-                    </TableCell>
-                    <TableCell>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                        <Button aria-haspopup="true" size="icon" variant="ghost">
-                            <MoreHorizontal className="h-4 w-4" />
-                            <span className="sr-only">Toggle menu</span>
-                        </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Ações</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={() => openDialog('edit', user)}>Editar</DropdownMenuItem>
-                        <DropdownMenuItem className="text-red-600" onClick={() => openDialog('delete', user)}>Excluir</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                    </TableCell>
-                </TableRow>
-                ))
-            )}
-          </TableBody>
-        </Table>
+        {activeTab === 'ativos' && renderTable(filteredUsers)}
+        {activeTab === 'inativos' && renderTable(filteredUsers)}
       </CardContent>
 
        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>

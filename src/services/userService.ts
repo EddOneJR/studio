@@ -1,6 +1,7 @@
 
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { updateUserStatus as updateUserStatusFlow } from '@/ai/flows/user-actions';
 
 export interface User {
   id: string; // Document ID (usually email)
@@ -66,6 +67,12 @@ export async function createUserDocument(id: string, data: Omit<User, 'id'>): Pr
 export async function updateUser(id: string, userData: Partial<Omit<User, 'id' | 'email'>>): Promise<void> {
     const userDocRef = doc(db, 'users', id);
     await updateDoc(userDocRef, userData);
+}
+
+// Update a user's status
+export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativo' | 'Pendente'): Promise<void> {
+  // This function now calls the Genkit flow for security and centralization
+  await updateUserStatusFlow({ userId, status });
 }
 
 // Delete a user document from Firestore

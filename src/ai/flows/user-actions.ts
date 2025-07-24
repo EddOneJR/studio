@@ -10,13 +10,12 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import {
-  getAuth,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail as firebaseSendPasswordResetEmail,
-  deleteUser as deleteFirebaseUser,
 } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { updateUser as updateUserService } from '@/services/userService';
 
 // Define schemas for input
 const CreateUserInputSchema = z.object({
@@ -29,6 +28,12 @@ const CreateUserInputSchema = z.object({
 const SendPasswordResetEmailInputSchema = z.object({
   email: z.string().email(),
 });
+
+const UpdateUserStatusInputSchema = z.object({
+    userId: z.string(),
+    status: z.enum(['Ativo', 'Inativo', 'Pendente']),
+});
+
 
 // Define output schema (can be simple confirmation)
 const ActionOutputSchema = z.object({
@@ -44,6 +49,11 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     return await sendPasswordResetEmailFlow(input);
 }
+
+export async function updateUserStatus(input: z.infer<typeof UpdateUserStatusInputSchema>) {
+    return await updateUserStatusFlow(input);
+}
+
 
 // Genkit Flows
 const createUserFlow = ai.defineFlow(
@@ -111,6 +121,23 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
                 throw new Error('Nenhum usuário encontrado com este e-mail.');
             }
             throw new Error(error.message || 'An unknown error occurred.');
+        }
+    }
+);
+
+const updateUserStatusFlow = ai.defineFlow(
+    {
+        name: 'updateUserStatusFlow',
+        inputSchema: UpdateUserStatusInputSchema,
+        outputSchema: ActionOutputSchema,
+    },
+    async ({ userId, status }) => {
+        try {
+            await updateUserService(userId, { status });
+            return { success: true, message: 'Status do usuário atualizado com sucesso.' };
+        } catch (error: any) {
+            console.error('Update User Status Flow Error:', error);
+            throw new Error(error.message || 'Ocorreu um erro desconhecido ao atualizar o status do usuário.');
         }
     }
 );
