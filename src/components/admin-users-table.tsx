@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { getUsers, User, deleteUser as deleteUserService, updateUserStatus as updateUserStatusService } from '@/services/userService';
 import { createUser } from '@/ai/flows/user-actions';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export default function AdminUsersTable() {
@@ -25,6 +25,7 @@ export default function AdminUsersTable() {
   const [dialogMode, setDialogMode] = useState<'add' | 'edit' | 'delete'>('add');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState('ativos');
+  const [roleFilter, setRoleFilter] = useState('all');
 
 
   // Form state
@@ -52,11 +53,14 @@ export default function AdminUsersTable() {
   }, []);
 
   const filteredUsers = useMemo(() => {
-    if (activeTab === 'ativos') {
-        return users.filter(user => user.status === 'Ativo');
-    }
-    return users.filter(user => user.status === 'Inativo');
-  }, [users, activeTab]);
+    return users
+      .filter(user => {
+        const statusMatch = activeTab === 'ativos' ? user.status === 'Ativo' : user.status === 'Inativo';
+        const roleMatch = roleFilter === 'all' || user.role === roleFilter;
+        return statusMatch && roleMatch;
+      });
+  }, [users, activeTab, roleFilter]);
+
 
   const resetForm = () => {
     setSelectedUser(null);
@@ -167,7 +171,7 @@ export default function AdminUsersTable() {
         ) : data.length === 0 ? (
            <TableRow>
              <TableCell colSpan={4} className="text-center">
-               Nenhum usuário encontrado.
+               Nenhum usuário encontrado para os filtros selecionados.
              </TableCell>
            </TableRow>
         ) : (
@@ -224,16 +228,30 @@ export default function AdminUsersTable() {
                 </span>
             </Button>
         </div>
-         <Tabs value={activeTab} onValueChange={setActiveTab} className="pt-4">
-            <TabsList>
-                <TabsTrigger value="ativos">Ativos</TabsTrigger>
-                <TabsTrigger value="inativos">Inativos</TabsTrigger>
-            </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-4 pt-4">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <TabsList>
+                    <TabsTrigger value="ativos">Ativos</TabsTrigger>
+                    <TabsTrigger value="inativos">Inativos</TabsTrigger>
+                </TabsList>
+            </Tabs>
+            <div className='w-48'>
+              <Select value={roleFilter} onValueChange={setRoleFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filtrar por função" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="Cliente">Clientes</SelectItem>
+                  <SelectItem value="Profissional">Profissionais</SelectItem>
+                  <SelectItem value="Admin">Admins</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
-        {activeTab === 'ativos' && renderTable(filteredUsers)}
-        {activeTab === 'inativos' && renderTable(filteredUsers)}
+        {renderTable(filteredUsers)}
       </CardContent>
 
        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -243,7 +261,7 @@ export default function AdminUsersTable() {
                     <DialogHeader>
                         <DialogTitle>Confirmar Exclusão</DialogTitle>
                         <DialogDescription>
-                            Tem certeza que deseja excluir o usuário <strong>{selectedUser.name}</strong>? Esta ação não pode ser desfeita.
+                            Tem certeza que deseja excluir o usuário <strong>{selectedUser.name}</strong>? Esta ação não pode ser desfeita e removerá o usuário da autenticação e do banco de dados.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>

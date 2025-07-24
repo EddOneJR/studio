@@ -21,9 +21,10 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
+import { getUser } from '@/services/userService';
 
 interface UserAuthFormProps {
   mode: 'login' | 'register';
@@ -92,11 +93,8 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 description: "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
             // Redirect after successful registration to login
-             if (role === 'admin') {
-                router.push('/admin/dashboard');
-            } else {
-                router.push(`/${role}/dashboard`);
-            }
+            const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
+            router.push(destination);
 
         } catch (error: any) {
             console.error("Error creating user: ", error);
@@ -111,19 +109,34 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     } else { // Login logic
         try {
-            await signInWithEmailAndPassword(auth, values.email, values.password);
-            toast({ title: "Login realizado com sucesso!" });
-             if (role === 'admin') {
-                router.push('/admin/dashboard');
-            } else {
-                router.push(`/${role}/dashboard`);
+            const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+            
+            // After successful auth, check Firestore for user status
+            const userProfile = await getUser(userCredential.user.email!);
+
+            if (userProfile && userProfile.status === 'Inativo') {
+                await signOut(auth); // Sign out the user immediately
+                toast({
+                    title: "Acesso Negado",
+                    description: "Sua conta está inativa. Entre em contato com o suporte.",
+                    variant: "destructive"
+                });
+                setIsLoading(false);
+                return;
             }
+
+            toast({ title: "Login realizado com sucesso!" });
+            const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
+            router.push(destination);
+
         } catch (error: any) {
              let errorMessage = "E-mail ou senha inválidos.";
             if (error.code === 'auth/user-not-found') {
                 errorMessage = "Nenhum usuário encontrado com este e-mail.";
             } else if (error.code === 'auth/wrong-password') {
                 errorMessage = "Senha incorreta. Tente novamente.";
+            } else if (error.code === 'auth/invalid-credential') {
+                 errorMessage = "Credenciais inválidas. Verifique seu e-mail e senha.";
             }
             toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
         } finally {
