@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -6,11 +7,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
 import { Button } from './ui/button';
+import { Separator } from './ui/separator';
+import { MapPin } from 'lucide-react';
 
 const activeServicesData = [
-  { id: 'SRV001', client: 'Maria Oliveira', professional: 'Carlos Andrade', status: 'Em andamento', location: { lat: -23.5505, lng: -46.6333 } },
-  { id: 'SRV002', client: 'Lucas Costa', professional: 'Roberto Lima', status: 'A caminho', location: { lat: -23.5613, lng: -46.6565 } },
-  { id: 'SRV003', client: 'José Pereira', professional: 'Ana Pereira', status: 'Pendente', location: { lat: -23.5475, lng: -46.6361 } },
+  { id: 'SRV001', client: 'Maria Oliveira', professional: 'Carlos Andrade', status: 'Em andamento', location: { lat: -23.5505, lng: -46.6333 }, address: 'Rua das Flores, 123, Bairro Sé, São Paulo - SP' },
+  { id: 'SRV002', client: 'Lucas Costa', professional: 'Roberto Lima', status: 'A caminho', location: { lat: -23.5613, lng: -46.6565 }, address: 'Avenida Paulista, 1578, Bela Vista, São Paulo - SP' },
+  { id: 'SRV003', client: 'José Pereira', professional: 'Ana Pereira', status: 'Pendente', location: { lat: -23.5475, lng: -46.6361 }, address: 'Rua Augusta, 900, Consolação, São Paulo - SP' },
 ];
 
 type Service = typeof activeServicesData[0];
@@ -78,19 +81,31 @@ export default function AdminTracking() {
           </CardHeader>
           <CardContent>
             {selectedService ? (
-                 <div className="relative aspect-video w-full">
-                    <Image
-                        src={`https://placehold.co/600x400.png`}
-                        alt="Mapa com a localização do técnico"
-                        layout="fill"
-                        objectFit="cover"
-                        className="rounded-md"
-                        data-ai-hint="map city"
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                       <div className="h-4 w-4 rounded-full bg-primary ring-4 ring-primary/20 animate-pulse"></div>
+                 <>
+                    <div className="relative aspect-video w-full">
+                        <Image
+                            src={`https://placehold.co/600x400.png`}
+                            alt="Mapa com a localização do técnico"
+                            layout="fill"
+                            objectFit="cover"
+                            className="rounded-md"
+                            data-ai-hint="map city"
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="h-4 w-4 rounded-full bg-primary ring-4 ring-primary/20 animate-pulse"></div>
+                        </div>
                     </div>
-                </div>
+                    <Separator className="my-4" />
+                    <div>
+                        <h3 className="font-semibold mb-2">Endereço de Destino</h3>
+                        <div className="flex items-start gap-3 text-sm">
+                            <MapPin className="h-5 w-5 text-muted-foreground mt-0.5"/>
+                            <p className="text-muted-foreground">
+                                {selectedService.address}
+                            </p>
+                        </div>
+                    </div>
+                 </>
             ) : (
                 <div className="flex items-center justify-center h-full text-muted-foreground">
                     Selecione um serviço para ver o mapa.
