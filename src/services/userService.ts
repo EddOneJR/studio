@@ -21,6 +21,7 @@ export async function getUsers(): Promise<User[]> {
   const userSnapshot = await getDocs(usersCol);
   if (userSnapshot.empty) {
      const mockUsers = [
+      { id: 'jjuniorfla2@gmail.com', name: 'Eduardo (Admin Master)', email: 'jjuniorfla2@gmail.com', role: 'Admin', status: 'Ativo' },
       { id: 'joao.silva@example.com', name: 'João Silva (Exemplo)', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
       { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
       { id: 'maria.oliveira@example.com', name: 'Maria Oliveira (Exemplo)', email: 'maria.oliveira@example.com', role: 'Cliente', status: 'Inativo' },

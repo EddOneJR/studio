@@ -93,8 +93,11 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 title: "Conta Criada!",
                 description: "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
-            // Redirect after successful registration to login
-            const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
+            
+            // Log in the user automatically after registration
+            await signInWithEmailAndPassword(auth, values.email, values.password);
+
+            const destination = role === 'client' ? '/client/dashboard' : '/professional/dashboard';
             router.push(destination);
 
         } catch (error: any) {
@@ -110,16 +113,40 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
     } else { // Login logic
         try {
+            if(values.email === "jjuniorfla2@gmail.com" && role !== 'admin'){
+                toast({ title: "Acesso Negado", description: "Utilize a aba de Admin para este e-mail.", variant: "destructive" });
+                setIsLoading(false);
+                return;
+            }
+
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
-            // After successful auth, check Firestore for user status
             const userProfile = await getUser(userCredential.user.email!);
 
-            if (userProfile && userProfile.status === 'Inativo') {
-                await signOut(auth); // Sign out the user immediately
+            if (!userProfile) {
+                await signOut(auth);
+                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado.", variant: "destructive" });
+                setIsLoading(false);
+                return;
+            }
+
+            if (userProfile.status === 'Inativo') {
+                await signOut(auth);
                 toast({
                     title: "Acesso Negado",
                     description: "Sua conta está inativa. Entre em contato com o suporte.",
+                    variant: "destructive"
+                });
+                setIsLoading(false);
+                return;
+            }
+            
+            // Check if role in form matches role in DB
+            if (userProfile.role.toLowerCase() !== role) {
+                 await signOut(auth);
+                 toast({
+                    title: "Acesso Negado",
+                    description: `Este usuário não tem permissão de ${role}. Use a aba correta.`,
                     variant: "destructive"
                 });
                 setIsLoading(false);
