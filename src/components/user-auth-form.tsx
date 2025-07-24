@@ -82,6 +82,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 description: "Não foi possível criar sua conta. Tente novamente.",
                 variant: "destructive",
             });
+        } finally {
             setIsLoading(false);
         }
 

@@ -16,11 +16,17 @@ export async function getServices(): Promise<Service[]> {
   const serviceSnapshot = await getDocs(servicesCol);
   if (serviceSnapshot.empty) {
     // Return mock data if collection is empty
-    return [
+    const mockServices = [
       { id: 'eletrica', name: 'Serviços Elétricos', description: 'Instalação e reparo de sistemas elétricos.', technicians: 125 },
       { id: 'encanamento', name: 'Encanamento', description: 'Reparos em vazamentos, instalações hidráulicas.', technicians: 98 },
       { id: 'pintura', name: 'Pintura Residencial', description: 'Pintura de interiores e exteriores.', technicians: 72 },
     ];
+    // Populate the database with mock data for the first time
+    for (const service of mockServices) {
+        await addDoc(servicesCol, { name: service.name, description: service.description, technicians: service.technicians });
+    }
+    const newSnapshot = await getDocs(servicesCol);
+    return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Service));
   }
   return serviceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Service));
 }

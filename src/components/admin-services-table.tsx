@@ -63,7 +63,6 @@ export default function AdminServicesTable() {
         toast({
             title: "Serviço Excluído!",
             description: "A categoria de serviço foi removida com sucesso.",
-            variant: "destructive"
         });
     } catch (error) {
         toast({

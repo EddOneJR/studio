@@ -91,7 +91,8 @@ export default function ProfessionalProfileForm() {
     if (newService.trim() !== "") {
       try {
         const newServiceDoc = await addService({ name: newService, description: "Serviço adicionado por profissional.", technicians: 0});
-        setAvailableServices([...availableServices, { id: newServiceDoc.id, name: newService, description: "Serviço adicionado por profissional.", technicians: 0 }]);
+        // After adding, refetch services to get the correct list with new ID
+        await fetchProfileData();
         const currentServices = form.getValues("services");
         form.setValue("services", [...currentServices, newServiceDoc.id]);
         setNewService("");
@@ -346,7 +347,7 @@ export default function ProfessionalProfileForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading || isDataLoading}>
+        <Button type="submit" className="w-full bg-accent hover:bg-accent/90" disabled={isLoading || isDataLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Salvar Alterações
         </Button>
