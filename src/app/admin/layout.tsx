@@ -72,7 +72,7 @@ export default function AdminLayout({
         <SidebarFooter>
            <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/admin/settings")}>
                 <Link href="/admin/settings">
                   <Settings />
                   Configurações

@@ -73,8 +73,8 @@ export default function ClientLayout({
         <SidebarFooter>
            <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <Link href="#">
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/client/settings")}>
+                <Link href="/client/settings">
                   <Settings />
                   Configurações
                 </Link>

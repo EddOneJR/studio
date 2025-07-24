@@ -63,8 +63,8 @@ export default function ProfessionalLayout({
         <SidebarFooter>
            <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <Link href="#">
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/professional/settings")}>
+                <Link href="/professional/settings">
                   <Settings />
                   Configurações
                 </Link>
