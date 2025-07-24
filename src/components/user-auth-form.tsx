@@ -86,7 +86,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
     if (mode === 'register') {
         try {
             // Determine the role, defaulting to Admin if the email matches
-            const registrationRole = values.email === ADMIN_EMAIL
+            const registrationRole = values.email.toLowerCase() === ADMIN_EMAIL
                 ? 'Admin'
                 : (role === 'client' ? 'Cliente' : 'Profissional');
 
