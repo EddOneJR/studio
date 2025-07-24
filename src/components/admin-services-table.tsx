@@ -57,6 +57,8 @@ export default function AdminServicesTable() {
   };
 
   const handleDeleteService = async (serviceId: string) => {
+    if(!window.confirm("Tem certeza que deseja excluir este serviço? Esta ação não pode ser desfeita.")) return;
+
     try {
         await deleteService(serviceId);
         await fetchServices(); // Refresh list
@@ -131,6 +133,7 @@ export default function AdminServicesTable() {
           <TableHeader>
             <TableRow>
               <TableHead>Nome do Serviço</TableHead>
+              <TableHead className="hidden md:table-cell">Descrição</TableHead>
               <TableHead className="hidden md:table-cell">Profissionais</TableHead>
               <TableHead>
                 <span className="sr-only">Ações</span>
@@ -140,7 +143,7 @@ export default function AdminServicesTable() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={3} className="text-center">
+                <TableCell colSpan={4} className="text-center">
                   <div className="flex justify-center items-center">
                     <Loader2 className="mr-2 h-6 w-6 animate-spin" />
                     Carregando serviços...
@@ -149,7 +152,7 @@ export default function AdminServicesTable() {
               </TableRow>
             ) : services.length === 0 ? (
                <TableRow>
-                 <TableCell colSpan={3} className="text-center">
+                 <TableCell colSpan={4} className="text-center">
                    Nenhum serviço cadastrado.
                  </TableCell>
                </TableRow>
@@ -158,8 +161,8 @@ export default function AdminServicesTable() {
                 <TableRow key={service.id}>
                     <TableCell className="font-medium">
                         {service.name}
-                        <div className="text-sm text-muted-foreground md:hidden">{service.description}</div>
                     </TableCell>
+                     <TableCell className="hidden md:table-cell text-muted-foreground">{service.description}</TableCell>
                     <TableCell className="hidden md:table-cell">{service.technicians || 0}</TableCell>
                     <TableCell>
                     <DropdownMenu>

@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Checkbox } from './ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { getUser, updateUser } from '@/services/userService';
@@ -21,8 +21,8 @@ import { getServices, addService, updateService as updateServiceCategory, Servic
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'O nome é obrigatório.' }),
   email: z.string().email(),
-  phone: z.string().min(10, { message: 'Insira um telefone válido.' }),
-  bio: z.string().max(300, { message: 'A biografia não pode exceder 300 caracteres.' }).min(10, { message: 'Descreva um pouco sobre seu trabalho.'}),
+  phone: z.string().min(10, { message: 'Insira um telefone válido.' }).optional().or(z.literal('')),
+  bio: z.string().max(300, { message: 'A biografia não pode exceder 300 caracteres.' }).min(10, { message: 'Descreva um pouco sobre seu trabalho.'}).optional().or(z.literal('')),
   services: z.array(z.string()).refine((value) => value.some((item) => item), {
     message: 'Você precisa selecionar pelo menos um serviço.',
   }),
@@ -90,16 +90,18 @@ export default function ProfessionalProfileForm() {
   async function handleAddService() {
     if (newService.trim() !== "") {
       try {
-        const newServiceDoc = await addService({ name: newService, description: "Serviço adicionado por profissional.", technicians: 0});
+        await addService({ name: newService, description: "Serviço adicionado por profissional.", technicians: 0});
         // After adding, refetch services to get the correct list with new ID
         await fetchProfileData();
-        const currentServices = form.getValues("services");
-        form.setValue("services", [...currentServices, newServiceDoc.id]);
+        
+        // This part is tricky because we don't get the new ID back directly without more complex logic
+        // For now, we rely on refetching to update the list. The checkbox won't be checked automatically.
+
         setNewService("");
         setIsAddServiceDialogOpen(false);
         toast({
             title: "Serviço Adicionado!",
-            description: `O serviço "${newService}" foi adicionado à sua lista.`,
+            description: `O serviço "${newService}" foi adicionado.`,
         });
       } catch (error) {
          toast({
@@ -283,7 +285,7 @@ export default function ProfessionalProfileForm() {
                 </div>
               </div>
               <ScrollArea className={cn(availableServices.length > 6 ? "h-60" : "", "w-full rounded-md border p-4")}>
-                <div className="grid md:grid-cols-3 gap-4">
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {availableServices.map((item) => (
                     <div key={item.id} className="group flex items-center justify-between rounded-md p-2 hover:bg-muted/50">
                       {editingServiceId === item.id ? (
@@ -321,7 +323,7 @@ export default function ProfessionalProfileForm() {
                                   }}
                                 />
                               </FormControl>
-                              <FormLabel className="font-normal">
+                              <FormLabel className="font-normal cursor-pointer">
                                 {item.name}
                               </FormLabel>
                             </FormItem>

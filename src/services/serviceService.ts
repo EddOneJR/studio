@@ -14,21 +14,24 @@ const servicesCol = collection(db, 'services');
 // Get all services
 export async function getServices(): Promise<Service[]> {
   const serviceSnapshot = await getDocs(servicesCol);
-  if (serviceSnapshot.empty) {
-    // Return mock data if collection is empty
+  const services = serviceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Service));
+  
+  if (services.length === 0) {
+    // Return mock data if collection is empty and populate it
+    console.log("No services found, creating mock data...");
     const mockServices = [
-      { id: 'eletrica', name: 'Serviços Elétricos', description: 'Instalação e reparo de sistemas elétricos.', technicians: 125 },
-      { id: 'encanamento', name: 'Encanamento', description: 'Reparos em vazamentos, instalações hidráulicas.', technicians: 98 },
-      { id: 'pintura', name: 'Pintura Residencial', description: 'Pintura de interiores e exteriores.', technicians: 72 },
+      { name: 'Serviços Elétricos', description: 'Instalação e reparo de sistemas elétricos.', technicians: 0 },
+      { name: 'Encanamento', description: 'Reparos em vazamentos, instalações hidráulicas.', technicians: 0 },
+      { name: 'Pintura Residencial', description: 'Pintura de interiores e exteriores.', technicians: 0 },
     ];
-    // Populate the database with mock data for the first time
     for (const service of mockServices) {
-        await addDoc(servicesCol, { name: service.name, description: service.description, technicians: service.technicians });
+        await addDoc(servicesCol, service);
     }
     const newSnapshot = await getDocs(servicesCol);
     return newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Service));
   }
-  return serviceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Service));
+
+  return services;
 }
 
 // Add a new service
@@ -37,7 +40,7 @@ export async function addService(serviceData: Omit<Service, 'id'>): Promise<Docu
 }
 
 // Update an existing service
-export async function updateService(id: string, serviceData: Partial<Omit<Service, 'id'>>): Promise<void> {
+export async function updateService(id: string, serviceData: Partial<Omit<Service, 'id' | 'technicians'>>): Promise<void> {
   const serviceDoc = doc(db, 'services', id);
   await updateDoc(serviceDoc, serviceData);
 }
