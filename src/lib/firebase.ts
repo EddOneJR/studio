@@ -7,7 +7,7 @@ import { getFunctions } from 'firebase/functions';
 const firebaseConfig: FirebaseOptions = {
   projectId: "help3-htgh1",
   appId: "1:1069758731255:web:5b237fc68877c39015d4f2",
-  storageBucket: "help3-htgh1.firebasestorage.app",
+  storageBucket: "help3-htgh1.appspot.com",
   apiKey: "AIzaSyCgrvaWb5yFVL2-oECefNHtOCzYACyc4Lg",
   authDomain: "help3-htgh1.firebaseapp.com",
   messagingSenderId: "1069758731255"
