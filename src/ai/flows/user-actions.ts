@@ -20,16 +20,19 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
     try {
         const { email, password, name, role } = CreateUserInputSchema.parse(input);
 
-        // Special override to reset admin password and ensure profile exists.
+        // Lógica especial para redefinir a conta do administrador
         if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
             try {
+                // Tenta encontrar o usuário pelo e-mail
                 const userRecord = await adminAuth.getUserByEmail(email);
-                // Update password to the requested one.
+                
+                // Se encontrar, atualiza a senha para o valor padrão
                 await adminAuth.updateUser(userRecord.uid, {
                     password: '123456',
                     displayName: name,
                 });
-                // Ensure Firestore document is correct
+                
+                // Garante que o documento do Firestore esteja correto
                 const userDocRef = doc(adminDb, 'users', email);
                 await setDoc(userDocRef, {
                     name,
@@ -38,27 +41,27 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
                     status: 'Ativo',
                 }, { merge: true });
 
-                return { success: true, message: 'Senha do administrador redefinida. Faça o login.' };
+                return { success: true, message: 'Senha do administrador redefinida com sucesso. Faça o login.' };
 
             } catch (error: any) {
+                 // Se o usuário não for encontrado no Auth, cria um novo
                  if (error.code === 'auth/user-not-found') {
-                    // If for some reason the admin user was deleted, recreate it.
                     await adminAuth.createUser({
                         email: email,
-                        password: '123456',
+                        password: '123456', // Define a senha padrão
                         displayName: name,
                     });
                      const userDocRef = doc(adminDb, 'users', email);
                     await setDoc(userDocRef, { name, email, role: 'Admin', status: 'Ativo' }, { merge: true });
-                    return { success: true, message: 'Conta de administrador criada com senha padrão.' };
+                    return { success: true, message: 'Conta de administrador criada com senha padrão. Faça o login.' };
                 }
-                // Re-throw other errors
+                // Se for outro erro, lança novamente
                 throw error;
             }
         }
 
 
-        // Standard user creation
+        // Criação de usuário padrão
         await adminAuth.createUser({
             email: email,
             password: password,
@@ -88,6 +91,7 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
+        // Esta função gera o link, mas o envio real do e-mail deve ser configurado no Firebase Console
         await adminAuth.generatePasswordResetLink(email);
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {
