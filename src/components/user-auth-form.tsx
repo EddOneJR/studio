@@ -108,11 +108,10 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
             
-            // Se for o admin, apenas exibe a mensagem e redireciona para o login
-            if(values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
+            const specialEmails = ['jjuniorfla2@gmail.com', 'master@help3.com'];
+            if(specialEmails.includes(values.email.toLowerCase())) {
                 router.push('/login');
             } else {
-                 // Para outros usuários, faz login automaticamente
                  await signInWithEmailAndPassword(auth, values.email, values.password);
                  const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
                  router.push(destination);
@@ -132,11 +131,10 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
         try {
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
-            // Usa o UID do Firebase Auth para obter o perfil do usuário (mais seguro)
             const userProfile = await getUser(userCredential.user.uid);
 
             if (!userProfile) {
-                await signOut(auth); // Desloga o usuário se não houver perfil
+                await signOut(auth);
                 toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado. Entre em contato com o suporte.", variant: "destructive" });
                 setIsLoading(false);
                 return;
