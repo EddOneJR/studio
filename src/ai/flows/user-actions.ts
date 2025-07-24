@@ -24,34 +24,29 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
         if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
             let userRecord;
             try {
-                // Tenta encontrar o usuário pelo e-mail
                 userRecord = await adminAuth.getUserByEmail(email);
-            } catch (error: any) {
-                // Se o usuário não for encontrado no Auth, `userRecord` permanecerá undefined
-                if (error.code !== 'auth/user-not-found') {
-                    // Se for um erro diferente, lança novamente
-                    throw error;
-                }
-            }
-
-            if (userRecord) {
                 // Se encontrar, atualiza a senha para o valor padrão
                 await adminAuth.updateUser(userRecord.uid, {
                     password: '123456',
                     displayName: name,
                 });
-            } else {
-                // Se não encontrar o usuário no Auth, cria um novo
-                await adminAuth.createUser({
-                    email: email,
-                    password: '123456', // Define a senha padrão
-                    displayName: name,
-                });
+            } catch (error: any) {
+                // Se o usuário não for encontrado no Auth, cria um novo
+                if (error.code === 'auth/user-not-found') {
+                    await adminAuth.createUser({
+                        email: email,
+                        password: '123456', // Define a senha padrão
+                        displayName: name,
+                    });
+                } else {
+                    // Se for um erro diferente, lança novamente para depuração
+                    console.error('Erro inesperado ao buscar/atualizar admin:', error);
+                    throw error;
+                }
             }
             
             // Garante que o documento do Firestore esteja correto em todos os casos
-            const userDocRef = doc(adminDb, 'users', email);
-            await setDoc(userDocRef, {
+            await setDoc(doc(adminDb, 'users', email), {
                 name,
                 email,
                 role: 'Admin',
@@ -61,15 +56,14 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
             return { success: true, message: 'Conta de administrador configurada com senha padrão. Faça o login.' };
         }
 
-
         // Criação de usuário padrão
-        await adminAuth.createUser({
+        const userRecord = await adminAuth.createUser({
             email: email,
             password: password,
             displayName: name,
         });
 
-        const userDocRef = doc(adminDb, 'users', email);
+        const userDocRef = doc(adminDb, 'users', userRecord.email!);
         await setDoc(userDocRef, {
             name,
             email,
@@ -80,11 +74,12 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
         return { success: true, message: 'Usuário criado com sucesso.' };
 
     } catch (error: any) {
-        console.error('Erro na Criação de Usuário:', error);
+        console.error('Erro na Criação de Usuário (detalhado):', error);
         if (error.code === 'auth/email-already-exists') {
             throw new Error('Este e-mail já está em uso por outra conta.');
         }
-        throw new Error('Ocorreu um erro desconhecido durante a criação do usuário.');
+        // Lança o erro original para depuração no lado do servidor
+        throw new Error(`Ocorreu um erro desconhecido durante a criação do usuário: ${error.message}`);
     }
 }
 
