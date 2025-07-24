@@ -67,26 +67,25 @@ const createUserFlow = ai.defineFlow(
       const { email, password, name, role } = input;
       
       // 1. Create user in Firebase Authentication
-      // When admin creates a user, password is not provided, user will set it via email link.
-      // When user registers themselves, password is provided.
       if (password) {
+        // User is registering themselves
         await createUserWithEmailAndPassword(auth, email, password);
       } else {
-        // This is a simplified way for the admin panel. In a real app, you would use the Admin SDK on a secure server
-        // to create a user without a password and send a verification link.
-        // As a workaround, we create the user with a temporary password and immediately send a password reset link.
+        // Admin is creating the user
+        // As a workaround for client-side SDK limitations, we create the user with a temporary password 
+        // and immediately send a password reset link.
         const tempPassword = Math.random().toString(36).slice(-8);
         await createUserWithEmailAndPassword(auth, email, tempPassword);
         await firebaseSendPasswordResetEmail(auth, email);
       }
       
-      // 2. Create user document in Firestore
+      // 2. Create user document in Firestore regardless of creation method
       const userDocRef = doc(db, 'users', email);
       await setDoc(userDocRef, {
         name,
         email,
         role,
-        status: 'Ativo', // Default status
+        status: 'Ativo', // Default status for new users
       });
 
       return { success: true, message: 'User created successfully.' };
