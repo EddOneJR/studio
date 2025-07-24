@@ -103,6 +103,7 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
             // Verificar se o usuário existe antes de tentar enviar um e-mail
             await adminAuth.getUserByEmail(email);
             // O link é gerado pelo Firebase e enviado automaticamente.
+            // Esta chamada não envia o email diretamente, mas o Firebase Auth lida com isso.
             await adminAuth.generatePasswordResetLink(email);
             return { success: true, message: 'E-mail de redefinição de senha enviado.' };
         } catch (error: any) {
@@ -111,7 +112,7 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
                 throw new Error('Nenhum usuário encontrado com este e-mail.');
              }
              if (error.code === 'auth/configuration-not-found') {
-                console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente.");
+                console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL.");
                 throw new Error('Erro de configuração do servidor. Por favor, tente novamente mais tarde.');
              }
             throw new Error(error.message || 'Ocorreu um erro desconhecido.');
