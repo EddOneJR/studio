@@ -4,26 +4,26 @@ import { db } from '@/lib/firebase';
 import { updateUserStatus as updateUserStatusFlow } from '@/ai/flows/user-actions';
 
 export interface User {
-  id: string; // Document ID (usually email)
+  id: string; // ID do documento (geralmente e-mail)
   name: string;
   email: string;
   role: 'Cliente' | 'Profissional' | 'Admin';
   status: 'Ativo' | 'Inativo' | 'Pendente';
   phone?: string;
   bio?: string;
-  services?: string[]; // Array of service IDs
+  services?: string[]; // Array de IDs de serviço
 }
 
 const usersCol = collection(db, 'users');
 
-// Get a list of all users
+// Obter uma lista de todos os usuários
 export async function getUsers(): Promise<User[]> {
   const userSnapshot = await getDocs(usersCol);
   const users = userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
   return users;
 }
 
-// Get a single user by their ID (email)
+// Obter um único usuário pelo seu ID (e-mail)
 export async function getUser(id: string): Promise<User | null> {
     if (!id) return null;
     const userDocRef = doc(db, 'users', id);
@@ -36,26 +36,26 @@ export async function getUser(id: string): Promise<User | null> {
     }
 }
 
-// Create a new user document in Firestore
+// Criar um novo documento de usuário no Firestore
 export async function createUserDocument(id: string, data: Omit<User, 'id'>): Promise<void> {
     const userDocRef = doc(db, 'users', id);
     await setDoc(userDocRef, data);
 }
 
 
-// Update an existing user
+// Atualizar um usuário existente
 export async function updateUser(id: string, userData: Partial<Omit<User, 'id' | 'email'>>): Promise<void> {
     const userDocRef = doc(db, 'users', id);
     await updateDoc(userDocRef, userData);
 }
 
-// Update a user's status
+// Atualizar o status de um usuário
 export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativo' | 'Pendente'): Promise<void> {
-  // This function now calls the Genkit flow for security and centralization
+  // Esta função agora chama o fluxo Genkit para segurança e centralização
   await updateUserStatusFlow({ userId, status });
 }
 
-// Delete a user document from Firestore
+// Excluir um documento de usuário do Firestore
 export async function deleteUser(id: string): Promise<void> {
     const userDoc = doc(db, 'users', id);
     await deleteDoc(userDoc);

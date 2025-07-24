@@ -9,22 +9,22 @@ let adminApp: App;
 if (!getApps().length) {
   const { privateKey, clientEmail, projectId } = firebaseAdminConfig;
 
-  // For local development, use service account credentials from .env.local
-  // In production (like App Hosting), these will be undefined, and initializeApp()
-  // will use Application Default Credentials.
+  // Para desenvolvimento local, use credenciais da conta de serviço de .env.local
+  // Em produção (como App Hosting), elas serão indefinidas e initializeApp()
+  // usará as Credenciais Padrão do Aplicativo.
   if (privateKey && clientEmail) {
     const serviceAccount = {
       projectId,
-      privateKey: privateKey.replace(/\\n/g, '\n'), // Crucial for parsing from env
+      privateKey: privateKey.replace(/\\n/g, '\n'), // Crucial para analisar do env
       clientEmail,
     };
     adminApp = initializeApp({
       credential: cert(serviceAccount),
     });
   } else {
-    // For production environments where variables aren't set.
-    // Relies on Google Application Default Credentials.
-    console.log("Initializing Firebase Admin with Application Default Credentials.");
+    // Para ambientes de produção onde as variáveis não estão definidas.
+    // Depende das Credenciais Padrão do Aplicativo Google.
+    console.log("Inicializando o Firebase Admin com as Credenciais Padrão do Aplicativo.");
     adminApp = initializeApp();
   }
 } else {
