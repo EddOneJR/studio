@@ -52,7 +52,7 @@ export default function ProfessionalLayout({
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname.startsWith("/professional/earnings")}>
-                <Link href="#">
+                <Link href="/professional/earnings">
                   <DollarSign />
                   Ganhos
                 </Link>
