@@ -24,6 +24,7 @@ import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
+import { Label } from './ui/label';
 import { getUser } from '@/services/userService';
 
 interface UserAuthFormProps {
