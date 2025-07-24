@@ -1,18 +1,20 @@
+
 "use client";
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Checkbox } from './ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 
-const services = [
+const initialServices = [
   { id: 'eletrica', label: 'Serviços Elétricos' },
   { id: 'encanamento', label: 'Encanamento' },
   { id: 'pintura', label: 'Pintura' },
@@ -32,6 +34,9 @@ const profileSchema = z.object({
 
 export default function ProfessionalProfileForm() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [newService, setNewService] = useState("");
+  const [availableServices, setAvailableServices] = useState(initialServices);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -44,9 +49,30 @@ export default function ProfessionalProfileForm() {
     },
   });
 
+  function handleAddService() {
+    if (newService.trim() !== "") {
+      const newServiceId = newService.toLowerCase().replace(/\s+/g, '-');
+      if (!availableServices.some(s => s.id === newServiceId)) {
+        setAvailableServices([...availableServices, { id: newServiceId, label: newService }]);
+        // Automatically select the new service for the professional
+        const currentServices = form.getValues("services");
+        form.setValue("services", [...currentServices, newServiceId]);
+      }
+      setNewService("");
+      setIsDialogOpen(false);
+      toast({
+        title: "Serviço Adicionado!",
+        description: `O serviço "${newService}" foi adicionado à sua lista.`,
+      });
+    }
+  }
+
+
   function onSubmit(values: z.infer<typeof profileSchema>) {
     setIsLoading(true);
     console.log(values);
+    // Here you would typically also save the `availableServices` list if it's managed globally
+    console.log("Serviços disponíveis atualizados:", availableServices);
     setTimeout(() => {
       setIsLoading(false);
       toast({
@@ -126,13 +152,45 @@ export default function ProfessionalProfileForm() {
           render={() => (
             <FormItem>
               <div className="mb-4">
-                <FormLabel className="text-base">Serviços Oferecidos</FormLabel>
-                <FormDescription>
-                  Selecione os serviços que você realiza.
-                </FormDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <FormLabel className="text-base">Serviços Oferecidos</FormLabel>
+                    <FormDescription>
+                      Selecione os serviços que você realiza ou adicione um novo.
+                    </FormDescription>
+                  </div>
+                  <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Adicionar Serviço
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Adicionar Novo Serviço</DialogTitle>
+                        <DialogDescription>
+                          Digite o nome do novo serviço que você oferece.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <Input 
+                          id="new-service" 
+                          placeholder="Ex: Instalação de Câmeras" 
+                          value={newService}
+                          onChange={(e) => setNewService(e.target.value)}
+                        />
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleAddService}>Adicionar</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
               <div className="grid md:grid-cols-3 gap-4">
-                {services.map((item) => (
+                {availableServices.map((item) => (
                   <FormField
                     key={item.id}
                     control={form.control}
