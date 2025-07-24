@@ -20,49 +20,65 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
     try {
         const { email, password, name, role } = CreateUserInputSchema.parse(input);
 
-        // Check if user already exists in Auth
-        try {
-            await adminAuth.getUserByEmail(email);
-            // If the above line doesn't throw, user exists.
-            // We can update their Firestore data just in case, but the primary action is to throw.
-            const userDocRef = doc(adminDb, 'users', email);
-            await setDoc(userDocRef, {
-                name,
-                email,
-                role,
-                status: 'Ativo',
-            }, { merge: true });
-            throw new Error('Este e-mail já está em uso por outra conta.');
-        } catch (error: any) {
-            // "user-not-found" is the expected error if the user does not exist, so we can proceed.
-            if (error.code !== 'auth/user-not-found') {
-                throw error; // Re-throw other auth errors (e.g., connection issues or the one we threw above)
+        // Special override to reset admin password and ensure profile exists.
+        if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
+            try {
+                const userRecord = await adminAuth.getUserByEmail(email);
+                // Update password to the requested one.
+                await adminAuth.updateUser(userRecord.uid, {
+                    password: '123456',
+                    displayName: name,
+                });
+                // Ensure Firestore document is correct
+                const userDocRef = doc(adminDb, 'users', email);
+                await setDoc(userDocRef, {
+                    name,
+                    email,
+                    role: 'Admin',
+                    status: 'Ativo',
+                }, { merge: true });
+
+                return { success: true, message: 'Senha do administrador redefinida. Faça o login.' };
+
+            } catch (error: any) {
+                 if (error.code === 'auth/user-not-found') {
+                    // If for some reason the admin user was deleted, recreate it.
+                    await adminAuth.createUser({
+                        email: email,
+                        password: '123456',
+                        displayName: name,
+                    });
+                     const userDocRef = doc(adminDb, 'users', email);
+                    await setDoc(userDocRef, { name, email, role: 'Admin', status: 'Ativo' }, { merge: true });
+                    return { success: true, message: 'Conta de administrador criada com senha padrão.' };
+                }
+                // Re-throw other errors
+                throw error;
             }
         }
 
-        // Create user in Firebase Auth only if they don't exist
+
+        // Standard user creation
         await adminAuth.createUser({
             email: email,
             password: password,
             displayName: name,
         });
 
-        // Create user document in Firestore.
         const userDocRef = doc(adminDb, 'users', email);
         await setDoc(userDocRef, {
             name,
             email,
             role,
-            status: 'Ativo', // Default status for new users
-        }, { merge: true });
+            status: 'Ativo',
+        });
 
         return { success: true, message: 'Usuário criado com sucesso.' };
 
     } catch (error: any) {
         console.error('Erro na Criação de Usuário:', error);
-        // Ensure custom messages are passed through
-        if (error.message === 'Este e-mail já está em uso por outra conta.') {
-            throw error;
+        if (error.code === 'auth/email-already-exists') {
+            throw new Error('Este e-mail já está em uso por outra conta.');
         }
         throw new Error('Ocorreu um erro desconhecido durante a criação do usuário.');
     }
@@ -72,7 +88,6 @@ export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
-        // This will send the password reset link. It implicitly checks for user existence.
         await adminAuth.generatePasswordResetLink(email);
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {
