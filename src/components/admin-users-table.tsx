@@ -1,7 +1,8 @@
+
 "use client";
 
-import { useState } from 'react';
-import { MoreHorizontal, PlusCircle } from "lucide-react";
+import { useState, useEffect } from 'react';
+import { MoreHorizontal, PlusCircle, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,19 +12,29 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
-const usersData = [
-  { id: 1, name: 'João Silva', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
-  { id: 2, name: 'Carlos Andrade', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
-  { id: 3, name: 'Maria Oliveira', email: 'maria.oliveira@example.com', role: 'Cliente', status: 'Inativo' },
-  { id: 4, name: 'Ana Pereira', email: 'ana.pereira@example.com', role: 'Profissional', status: 'Ativo' },
-  { id: 5, name: 'Lucas Costa', email: 'lucas.costa@example.com', role: 'Cliente', status: 'Ativo' },
-  { id: 6, name: 'Roberto Lima', email: 'roberto.lima@example.com', role: 'Profissional', status: 'Pendente' },
-];
+import { getUsers, User } from '@/services/userService';
 
 export default function AdminUsersTable() {
-  const [users, setUsers] = useState(usersData);
+  const [users, setUsers] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  useEffect(() => {
+    async function fetchUsers() {
+      try {
+        const usersData = await getUsers();
+        setUsers(usersData);
+      } catch (error) {
+        console.error("Failed to fetch users:", error);
+        // Em caso de erro, você pode definir um estado de erro e exibi-lo
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    fetchUsers();
+  }, []);
+
 
   return (
     <Card>
@@ -92,33 +103,50 @@ export default function AdminUsersTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users.map(user => (
-              <TableRow key={user.id}>
-                <TableCell className="font-medium">{user.name}<div className="text-sm text-muted-foreground md:hidden">{user.email}</div></TableCell>
-                <TableCell>
-                  <Badge variant="outline">{user.role}</Badge>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  <Badge variant={user.status === 'Ativo' ? 'default' : user.status === 'Pendente' ? 'secondary' : 'destructive'} 
-                  className={user.status === 'Ativo' ? 'bg-accent text-accent-foreground hover:bg-accent/80' : ''}>{user.status}</Badge>
-                </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button aria-haspopup="true" size="icon" variant="ghost">
-                        <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Toggle menu</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Ações</DropdownMenuLabel>
-                      <DropdownMenuItem>Editar</DropdownMenuItem>
-                      <DropdownMenuItem>Excluir</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={4} className="text-center">
+                  <div className="flex justify-center items-center">
+                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                    Carregando usuários...
+                  </div>
                 </TableCell>
               </TableRow>
-            ))}
+            ) : users.length === 0 ? (
+               <TableRow>
+                 <TableCell colSpan={4} className="text-center">
+                   Nenhum usuário encontrado.
+                 </TableCell>
+               </TableRow>
+            ) : (
+                users.map(user => (
+                <TableRow key={user.id}>
+                    <TableCell className="font-medium">{user.name}<div className="text-sm text-muted-foreground md:hidden">{user.email}</div></TableCell>
+                    <TableCell>
+                    <Badge variant="outline">{user.role}</Badge>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                    <Badge variant={user.status === 'Ativo' ? 'default' : user.status === 'Pendente' ? 'secondary' : 'destructive'} 
+                    className={user.status === 'Ativo' ? 'bg-accent text-accent-foreground hover:bg-accent/80' : ''}>{user.status}</Badge>
+                    </TableCell>
+                    <TableCell>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                        </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Ações</DropdownMenuLabel>
+                        <DropdownMenuItem>Editar</DropdownMenuItem>
+                        <DropdownMenuItem>Excluir</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    </TableCell>
+                </TableRow>
+                ))
+            )}
           </TableBody>
         </Table>
       </CardContent>
