@@ -7,10 +7,11 @@ import { firebaseAdminConfig } from './config';
 let adminApp;
 
 if (getApps().length === 0) {
+  // For local development, use service account credentials from .env
   if (process.env.FIREBASE_PRIVATE_KEY && process.env.FIREBASE_CLIENT_EMAIL) {
-    // For local development, use service account credentials from .env
     const serviceAccount: ServiceAccount = {
       projectId: firebaseAdminConfig.projectId,
+      // The `replace` is crucial for parsing the private key from an environment variable.
       privateKey: firebaseAdminConfig.privateKey!.replace(/\\n/g, '\n'),
       clientEmail: firebaseAdminConfig.clientEmail!,
     };
@@ -18,14 +19,13 @@ if (getApps().length === 0) {
       credential: cert(serviceAccount),
     });
   } else {
-    // For production (e.g., App Hosting), initialize without explicit credentials
-    // It will use Application Default Credentials.
+    // For production (e.g., App Hosting), initialize without explicit credentials.
+    // It will use Application Default Credentials provided by the environment.
     adminApp = initializeApp();
   }
 } else {
   adminApp = getApp();
 }
-
 
 const adminAuth = getAuth(adminApp);
 const adminDb = getFirestore(adminApp);

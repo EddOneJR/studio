@@ -125,8 +125,8 @@ const sendPasswordResetEmailFlow = ai.defineFlow(
     async ({ email }) => {
         try {
             // This now uses the Admin SDK, which is appropriate for a server flow.
+            // The link is generated, and Firebase sends the email automatically.
             await adminAuth.generatePasswordResetLink(email);
-            // The link is generated, but Firebase sends the email automatically.
             return { success: true, message: 'Password reset email sent.' };
         } catch (error: any) {
             console.error('Send Password Reset Email Flow Error:', error);
