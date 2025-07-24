@@ -29,7 +29,7 @@ export default function ProfessionalLayout({
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center justify-center p-2">
-            <Image src="/logo.png" alt="Help3 Logo" width={40} height={40} />
+            <Image src="/logo.png" alt="Help3 Logo" width={120} height={120} />
           </div>
         </SidebarHeader>
         <SidebarContent>
