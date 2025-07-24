@@ -32,13 +32,12 @@ interface UserAuthFormProps {
   role: 'client' | 'professional' | 'admin';
 }
 
-const formSchema = z.object({
-  name: z.string().optional(),
+const loginSchema = z.object({
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
   password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
 });
 
-const registerSchema = formSchema.extend({
+const registerSchema = loginSchema.extend({
     name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
@@ -49,7 +48,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const [resetEmail, setResetEmail] = useState('');
   const { toast } = useToast();
 
-  const currentSchema = mode === 'register' ? registerSchema : formSchema;
+  const currentSchema = mode === 'register' ? registerSchema : loginSchema;
 
   const form = useForm<z.infer<typeof currentSchema>>({
     resolver: zodResolver(currentSchema),
@@ -82,16 +81,13 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
     setIsLoading(true);
 
     if (mode === 'register') {
+        const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
         try {
-            const registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
-
             const response = await fetch('/api/create-user', {
               method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                name: values.name!,
+                name: (values as z.infer<typeof registerSchema>).name,
                 email: values.email,
                 password: values.password,
                 role: registrationRole,
@@ -109,10 +105,11 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
             
-            // For admin, just show message. For others, attempt to log in.
+            // Se for o admin, apenas exibe a mensagem e redireciona para o login
             if(values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
                 router.push('/login');
             } else {
+                 // Para outros usuários, faz login automaticamente
                  await signInWithEmailAndPassword(auth, values.email, values.password);
                  const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
                  router.push(destination);
@@ -128,15 +125,15 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             setIsLoading(false);
         }
 
-    } else { // Login logic
+    } else { // Lógica de Login
         try {
             const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
             
-            // Use the UID from the successful auth credential to get the user profile. This is more secure.
+            // Usa o UID do Firebase Auth para obter o perfil do usuário (mais seguro)
             const userProfile = await getUser(userCredential.user.uid);
 
             if (!userProfile) {
-                await signOut(auth);
+                await signOut(auth); // Desloga o usuário se não houver perfil
                 toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado. Entre em contato com o suporte.", variant: "destructive" });
                 setIsLoading(false);
                 return;
@@ -158,7 +155,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                  await signOut(auth);
                  toast({
                     title: "Acesso Negado",
-                    description: `Este usuário não tem permissão de '${role}'. Use a aba correta.`,
+                    description: `Este usuário não tem permissão de '${role}'. Por favor, use a aba correta.`,
                     variant: "destructive"
                 });
                 setIsLoading(false);
@@ -170,7 +167,8 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             router.push(destination);
 
         } catch (error: any) {
-             let errorMessage = "E-mail ou senha inválidos.";
+            console.error("Login error:", error);
+            let errorMessage = "E-mail ou senha inválidos.";
             if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
                 errorMessage = "Nenhum usuário encontrado com este e-mail.";
             } else if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {

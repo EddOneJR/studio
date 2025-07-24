@@ -2,37 +2,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, doc, setDoc } from 'firebase-admin/firestore';
-import { adminApp } from '@/lib/firebase-admin'; // Import the initialized instance
+import { adminApp } from '@/lib/firebase-admin'; // Importa a instância do app inicializada
 
-// This function handles POST requests to /api/create-user
+// Esta função lida com requisições POST para /api/create-user
 export async function POST(req: NextRequest) {
   try {
-    // Ensure the admin app is initialized and get auth and firestore services
+    // Garante que o app admin está inicializado e obtém os serviços de auth e firestore
     const adminAuth = getAuth(adminApp);
     const adminDb = getFirestore(adminApp);
 
-    // Parse the request body
+    // Parse do corpo da requisição
     const body = await req.json();
     const { email, password, name, role } = body;
 
-    // Validate required fields
+    // Validação dos campos obrigatórios
     if (!email || !password || !name || !role) {
-      return NextResponse.json({ success: false, message: 'Missing required fields.' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes.' }, { status: 400 });
     }
 
-    // Special logic for the admin user to reset access
+    // Lógica especial para o e-mail do administrador para redefinir o acesso
     if (email.toLowerCase() === 'jjuniorfla2@gmail.com') {
       let userRecord;
       try {
-        // Try to get the user by email
+        // Tenta obter o usuário pelo e-mail
         userRecord = await adminAuth.getUserByEmail(email);
-        // If found, force update the password and display name
+        // Se encontrado, força a atualização da senha e do nome de exibição
         await adminAuth.updateUser(userRecord.uid, {
           password: '123456',
           displayName: name,
         });
       } catch (error: any) {
-        // If not found, create the user from scratch with the default password
+        // Se não for encontrado, cria o usuário do zero com a senha padrão
         if (error.code === 'auth/user-not-found') {
           userRecord = await adminAuth.createUser({
             email: email,
@@ -40,23 +40,23 @@ export async function POST(req: NextRequest) {
             displayName: name,
           });
         } else {
-          // If it's another error, re-throw to be caught by the outer catch
+          // Se for outro erro, lança-o para ser capturado pelo catch externo
           throw error;
         }
       }
 
-      // Ensure the Firestore profile is correct and active
+      // Garante que o perfil no Firestore esteja correto e ativo
       await setDoc(doc(adminDb, 'users', userRecord.uid), {
         name,
         email,
-        role: 'Admin',
+        role: 'Admin', // Garante a função correta
         status: 'Ativo',
       }, { merge: true });
 
-      return NextResponse.json({ success: true, message: 'Admin account configured. Please log in.' }, { status: 200 });
+      return NextResponse.json({ success: true, message: 'Conta de administrador configurada. Por favor, faça o login.' }, { status: 200 });
     }
 
-    // Logic for regular users
+    // Lógica para usuários normais
     const userRecord = await adminAuth.createUser({
       email,
       password,
@@ -67,21 +67,21 @@ export async function POST(req: NextRequest) {
       name,
       email,
       role,
-      status: 'Ativo',
+      status: 'Ativo', // Usuários são criados como ativos por padrão
     });
 
-    return NextResponse.json({ success: true, message: 'User created successfully.' }, { status: 201 });
+    return NextResponse.json({ success: true, message: 'Usuário criado com sucesso.' }, { status: 201 });
 
   } catch (error: any) {
-    // Log the detailed error on the server
-    console.error('Error in /api/create-user:', error);
+    // Log do erro detalhado no servidor
+    console.error('Erro em /api/create-user:', error);
 
-    // Return a generic but informative error message as a valid JSON response
-    let message = error.message || 'An unknown error occurred.';
+    // Retorna uma mensagem de erro genérica mas informativa como uma resposta JSON válida
+    let message = 'Ocorreu um erro desconhecido.';
      if (error.code === 'auth/email-already-exists') {
-      message = 'This email is already in use by another account.';
+      message = 'Este e-mail já está em uso por outra conta.';
     } else if (error.code === 'auth/configuration-not-found') {
-      message = 'Server configuration error: Firebase credentials not found for API route.';
+      message = 'Erro de configuração do servidor: Credenciais do Firebase não encontradas para a rota da API.';
     }
     
     return NextResponse.json({ success: false, message }, { status: 500 });

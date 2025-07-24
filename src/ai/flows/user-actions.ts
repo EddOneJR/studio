@@ -5,12 +5,11 @@ import { z } from 'zod';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { doc, setDoc } from 'firebase/firestore';
 
-// A função createUser foi movida para uma API route dedicada (/api/create-user)
-// para garantir a correta inicialização do Firebase Admin e resolver problemas de credenciais.
-// A lógica de criação de usuário agora deve ser chamada via fetch a partir do client-side.
-// Esta função é mantida vazia para referência, mas não deve ser usada.
+// A função de criação de usuário foi movida permanentemente para a API Route /api/create-user
+// para garantir a inicialização correta do Firebase Admin e resolver problemas de credenciais.
+// A lógica de criação de usuário deve ser chamada via fetch a partir do client-side.
 export async function createUser(input: any) {
-    throw new Error("The createUser function has been moved to /api/create-user. Please use that endpoint.");
+    throw new Error("A função createUser foi movida para /api/create-user. Por favor, use esse endpoint.");
 }
 
 const SendPasswordResetEmailInputSchema = z.object({
@@ -20,10 +19,13 @@ const SendPasswordResetEmailInputSchema = z.object({
 export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
     try {
         const { email } = SendPasswordResetEmailInputSchema.parse(input);
+        // A inicialização do adminAuth é tratada em firebase-admin.ts, que é importado.
         const link = await adminAuth.generatePasswordResetLink(email);
+        
         // Em um app real, você enviaria este link por e-mail.
         // Por enquanto, apenas logamos no console para fins de depuração.
         console.log("Link de redefinição gerado (não enviado):", link);
+        
         return { success: true, message: 'E-mail de redefinição de senha enviado.' };
     } catch (error: any) {
         console.error('Erro no Envio de E-mail de Redefinição de Senha:', error);
