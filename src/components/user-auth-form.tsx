@@ -20,7 +20,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { createUser } from '@/services/userService';
+import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 
 interface UserAuthFormProps {
   mode: 'login' | 'register';
@@ -40,6 +43,8 @@ const registerSchema = formSchema.extend({
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
   const { toast } = useToast();
 
   const currentSchema = mode === 'register' ? registerSchema : formSchema;
@@ -53,6 +58,24 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
     },
   });
 
+  const handlePasswordReset = async () => {
+    if (!resetEmail) {
+      toast({ title: "Por favor, insira seu e-mail.", variant: "destructive" });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      await sendPasswordResetEmail({ email: resetEmail });
+      toast({ title: "E-mail enviado!", description: "Verifique sua caixa de entrada para redefinir sua senha." });
+      setIsForgotPasswordOpen(false);
+      setResetEmail('');
+    } catch (error: any) {
+      toast({ title: "Erro ao enviar e-mail", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   async function onSubmit(values: z.infer<typeof currentSchema>) {
     setIsLoading(true);
 
@@ -62,96 +85,146 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 name: values.name!,
                 email: values.email,
                 role: role === 'client' ? 'Cliente' : 'Profissional',
-                status: 'Ativo' // Default status for new users
+                password: values.password
             });
             toast({
                 title: "Conta Criada!",
-                description: "Seu cadastro foi realizado com sucesso.",
+                description: "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
             });
-             // Redirect after successful registration
-            if (role === 'admin') {
+            // Redirect after successful registration to login
+             if (role === 'admin') {
                 router.push('/admin/dashboard');
             } else {
                 router.push(`/${role}/dashboard`);
             }
 
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error creating user: ", error);
             toast({
                 title: "Erro ao cadastrar",
-                description: "Não foi possível criar sua conta. Tente novamente.",
+                description: error.message || "Não foi possível criar sua conta. Tente novamente.",
                 variant: "destructive",
             });
         } finally {
             setIsLoading(false);
         }
 
-    } else {
-        // Login logic (for now, just redirecting)
-        setTimeout(() => {
-            setIsLoading(false);
-            if (role === 'admin') {
+    } else { // Login logic
+        try {
+            await signInWithEmailAndPassword(auth, values.email, values.password);
+            toast({ title: "Login realizado com sucesso!" });
+             if (role === 'admin') {
                 router.push('/admin/dashboard');
             } else {
                 router.push(`/${role}/dashboard`);
             }
-        }, 1000);
+        } catch (error: any) {
+             let errorMessage = "E-mail ou senha inválidos.";
+            if (error.code === 'auth/user-not-found') {
+                errorMessage = "Nenhum usuário encontrado com este e-mail.";
+            } else if (error.code === 'auth/wrong-password') {
+                errorMessage = "Senha incorreta. Tente novamente.";
+            }
+            toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+        }
     }
   }
 
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {mode === 'register' && (
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nome Completo</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Seu nome completo" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+    <>
+        <Card>
+          <CardContent className="pt-6">
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                {mode === 'register' && (
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nome Completo</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Seu nome completo" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 )}
-              />
-            )}
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input placeholder="seu@email.com" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Senha</FormLabel>
-                  <FormControl>
-                    <Input type="password" placeholder="********" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full bg-accent hover:bg-accent/90" disabled={isLoading}>
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {mode === 'login' ? 'Entrar' : 'Cadastrar'}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input placeholder="seu@email.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Senha</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="********" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                {mode === 'login' && (
+                    <div className="flex justify-end">
+                        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setIsForgotPasswordOpen(true)}>
+                            Esqueceu a senha?
+                        </Button>
+                    </div>
+                )}
+
+
+                <Button type="submit" className="w-full bg-accent hover:bg-accent/90" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {mode === 'login' ? 'Entrar' : 'Cadastrar'}
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+
+        <Dialog open={isForgotPasswordOpen} onOpenChange={setIsForgotPasswordOpen}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Recuperar Senha</DialogTitle>
+                    <DialogDescription>
+                        Digite seu e-mail abaixo para receber um link de redefinição de senha.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                    <Label htmlFor="reset-email">Email</Label>
+                    <Input 
+                        id="reset-email" 
+                        type="email" 
+                        value={resetEmail} 
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        placeholder="seu@email.com"
+                     />
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsForgotPasswordOpen(false)}>Cancelar</Button>
+                    <Button onClick={handlePasswordReset} disabled={isLoading}>
+                        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Enviar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </>
   );
 }

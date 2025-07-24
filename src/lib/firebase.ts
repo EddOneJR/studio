@@ -1,6 +1,8 @@
 
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApp, getApps } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
+import { getAuth } from "firebase/auth";
+import { getFunctions } from 'firebase/functions';
 
 const firebaseConfig = {
   projectId: "help3-htgh1",
@@ -11,7 +13,11 @@ const firebaseConfig = {
   messagingSenderId: "1069758731255"
 };
 
-const app = initializeApp(firebaseConfig);
+// Initialize Firebase
+const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(app);
+const auth = getAuth(app);
+const functions = getFunctions(app);
 
-export { db };
+
+export { db, auth, functions };

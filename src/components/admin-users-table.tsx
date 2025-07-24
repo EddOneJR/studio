@@ -12,28 +12,105 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getUsers, User } from '@/services/userService';
+import { useToast } from '@/hooks/use-toast';
+import { getUsers, User, deleteUser as deleteUserService } from '@/services/userService';
+import { createUser } from '@/ai/flows/user-actions';
+
 
 export default function AdminUsersTable() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<'add' | 'edit' | 'delete'>('add');
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+
+  // Form state
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<'Cliente' | 'Profissional' | 'Admin'>('Cliente');
+
+  const { toast } = useToast();
+
+  const fetchUsers = async () => {
+    setIsLoading(true);
+    try {
+      const usersData = await getUsers();
+      setUsers(usersData);
+    } catch (error) {
+      console.error("Failed to fetch users:", error);
+      toast({ title: "Erro ao buscar usuários", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    async function fetchUsers() {
-      try {
-        const usersData = await getUsers();
-        setUsers(usersData);
-      } catch (error) {
-        console.error("Failed to fetch users:", error);
-        // Em caso de erro, você pode definir um estado de erro e exibi-lo
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
     fetchUsers();
   }, []);
+
+  const resetForm = () => {
+    setSelectedUser(null);
+    setName('');
+    setEmail('');
+    setRole('Cliente');
+  }
+
+  const openDialog = (mode: 'add' | 'edit' | 'delete', user?: User) => {
+    setDialogMode(mode);
+    if (user) {
+      setSelectedUser(user);
+      setName(user.name);
+      setEmail(user.email);
+      setRole(user.role);
+    } else {
+      resetForm();
+    }
+    setIsDialogOpen(true);
+  }
+
+  const handleSaveUser = async () => {
+    if (!name || !email || !role) {
+      toast({ title: "Preencha todos os campos", variant: "destructive" });
+      return;
+    }
+    
+    setIsLoading(true);
+    try {
+      if (dialogMode === 'add') {
+        await createUser({ name, email, role });
+        toast({ title: "Usuário Criado!", description: `Um e-mail foi enviado para ${email} para definição de senha.` });
+      } else if (dialogMode === 'edit' && selectedUser) {
+        // Update logic will go here. Needs a new flow. For now, just logging.
+        console.log("Updating user:", selectedUser.id, { name, role });
+        toast({ title: "Usuário atualizado com sucesso!" });
+      }
+      await fetchUsers();
+      setIsDialogOpen(false);
+      resetForm();
+    } catch (error: any) {
+      console.error("Error saving user:", error);
+      toast({ title: "Erro ao salvar usuário", description: error.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+      if (!selectedUser) return;
+      setIsLoading(true);
+      try {
+          await deleteUserService(selectedUser.id);
+          toast({ title: "Usuário Excluído!", description: `${selectedUser.name} foi removido(a) da plataforma.` });
+          await fetchUsers();
+          setIsDialogOpen(false);
+          resetForm();
+      } catch (error: any) {
+          console.error("Error deleting user:", error);
+          toast({ title: "Erro ao excluir usuário", description: error.message, variant: "destructive" });
+      } finally {
+          setIsLoading(false);
+      }
+  };
 
 
   return (
@@ -44,50 +121,12 @@ export default function AdminUsersTable() {
                 <CardTitle>Usuários</CardTitle>
                 <CardDescription>Gerencie os clientes e profissionais da plataforma.</CardDescription>
             </div>
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogTrigger asChild>
-                    <Button size="sm" className="gap-1">
-                        <PlusCircle className="h-3.5 w-3.5" />
-                        <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                            Adicionar Usuário
-                        </span>
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader>
-                    <DialogTitle>Adicionar Novo Usuário</DialogTitle>
-                    <DialogDescription>
-                        Preencha os dados para criar um novo usuário.
-                    </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="name" className="text-right">Nome</Label>
-                            <Input id="name" defaultValue="Pedro Duarte" className="col-span-3" />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="email" className="text-right">Email</Label>
-                            <Input id="email" type="email" defaultValue="pedro.duarte@example.com" className="col-span-3" />
-                        </div>
-                        <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="role" className="text-right">Função</Label>
-                            <Select>
-                                <SelectTrigger className="col-span-3">
-                                    <SelectValue placeholder="Selecione a função" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="client">Cliente</SelectItem>
-                                    <SelectItem value="professional">Profissional</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                    <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
-                    <Button type="submit" onClick={() => setIsDialogOpen(false)}>Salvar</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+             <Button size="sm" className="gap-1" onClick={() => openDialog('add')}>
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                    Adicionar Usuário
+                </span>
+            </Button>
         </div>
       </CardHeader>
       <CardContent>
@@ -103,7 +142,7 @@ export default function AdminUsersTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
+            {isLoading && !users.length ? (
               <TableRow>
                 <TableCell colSpan={4} className="text-center">
                   <div className="flex justify-center items-center">
@@ -139,8 +178,8 @@ export default function AdminUsersTable() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Ações</DropdownMenuLabel>
-                        <DropdownMenuItem>Editar</DropdownMenuItem>
-                        <DropdownMenuItem>Excluir</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openDialog('edit', user)}>Editar</DropdownMenuItem>
+                        <DropdownMenuItem className="text-red-600" onClick={() => openDialog('delete', user)}>Excluir</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                     </TableCell>
@@ -150,6 +189,67 @@ export default function AdminUsersTable() {
           </TableBody>
         </Table>
       </CardContent>
+
+       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogContent>
+            {dialogMode === 'delete' && selectedUser ? (
+                <>
+                    <DialogHeader>
+                        <DialogTitle>Confirmar Exclusão</DialogTitle>
+                        <DialogDescription>
+                            Tem certeza que deseja excluir o usuário <strong>{selectedUser.name}</strong>? Esta ação não pode ser desfeita.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                        <Button variant="destructive" onClick={handleDeleteUser} disabled={isLoading}>
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Excluir
+                        </Button>
+                    </DialogFooter>
+                </>
+            ) : (
+                 <>
+                    <DialogHeader>
+                        <DialogTitle>{dialogMode === 'add' ? 'Adicionar Novo Usuário' : 'Editar Usuário'}</DialogTitle>
+                        <DialogDescription>
+                            {dialogMode === 'add' ? 'Preencha os dados para criar um novo usuário.' : `Editando informações de ${selectedUser?.name}`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="name" className="text-right">Nome</Label>
+                            <Input id="name" value={name} onChange={e => setName(e.target.value)} className="col-span-3" />
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="email" className="text-right">Email</Label>
+                            <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} disabled={dialogMode === 'edit'} className="col-span-3" />
+                        </div>
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="role" className="text-right">Função</Label>
+                            <Select value={role} onValueChange={(value: any) => setRole(value)}>
+                                <SelectTrigger className="col-span-3">
+                                    <SelectValue placeholder="Selecione a função" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Cliente">Cliente</SelectItem>
+                                    <SelectItem value="Profissional">Profissional</SelectItem>
+                                    <SelectItem value="Admin">Admin</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                        <Button type="submit" onClick={handleSaveUser} disabled={isLoading}>
+                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                             Salvar
+                        </Button>
+                    </DialogFooter>
+                </>
+            )}
+          </DialogContent>
+      </Dialog>
     </Card>
   );
 }

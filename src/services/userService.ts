@@ -1,5 +1,5 @@
 
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export interface User {
@@ -55,14 +55,21 @@ export async function getUser(id: string): Promise<User | null> {
     }
 }
 
-// Create a new user
-export async function createUser(userData: Omit<User, 'id'>): Promise<void> {
-    const userDocRef = doc(db, 'users', userData.email);
-    await setDoc(userDocRef, userData);
+// Create a new user document in Firestore
+export async function createUserDocument(id: string, data: Omit<User, 'id'>): Promise<void> {
+    const userDocRef = doc(db, 'users', id);
+    await setDoc(userDocRef, data);
 }
+
 
 // Update an existing user
 export async function updateUser(id: string, userData: Partial<Omit<User, 'id' | 'email'>>): Promise<void> {
     const userDocRef = doc(db, 'users', id);
     await updateDoc(userDocRef, userData);
+}
+
+// Delete a user document from Firestore
+export async function deleteUser(id: string): Promise<void> {
+    const userDoc = doc(db, 'users', id);
+    await deleteDoc(userDoc);
 }
