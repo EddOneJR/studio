@@ -3,7 +3,6 @@ import { initializeApp, getApp, getApps, FirebaseOptions } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth } from "firebase/auth";
 import { getFunctions } from 'firebase/functions';
-import { getAuth as getAdminAuth, initializeApp as initializeAdminApp, getApps as getAdminApps, getApp as getAdminApp } from 'firebase-admin/auth';
 
 const firebaseConfig: FirebaseOptions = {
   projectId: "help3-htgh1",
@@ -20,8 +19,5 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 const functions = getFunctions(app);
 
-// Initialize Firebase Admin SDK for the server
-const adminApp = !getAdminApps().length ? initializeAdminApp({ projectId: firebaseConfig.projectId }) : getAdminApp();
-const adminAuth = getAdminAuth(adminApp);
 
-export { db, auth, functions, adminAuth };
+export { db, auth, functions };
