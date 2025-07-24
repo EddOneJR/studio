@@ -2,21 +2,14 @@
 import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { firebaseAdminConfig } from './config';
 
 // It's safer to use environment variables for service account credentials
 const serviceAccount = {
-  projectId: process.env.GCLOUD_PROJECT || "help3-htgh1",
-  privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+  projectId: firebaseAdminConfig.projectId,
+  privateKey: firebaseAdminConfig.privateKey,
+  clientEmail: firebaseAdminConfig.clientEmail,
 };
-
-// Check if the required environment variables are set
-if (!serviceAccount.privateKey || !serviceAccount.clientEmail) {
-  throw new Error(
-    'Firebase Admin initialization failed. Make sure FIREBASE_PRIVATE_KEY and FIREBASE_CLIENT_EMAIL environment variables are set.'
-  );
-}
-
 
 const adminApp = !getApps().length
   ? initializeApp({

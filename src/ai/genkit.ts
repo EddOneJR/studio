@@ -1,3 +1,5 @@
+
+import './../lib/config'; // Ensure config is loaded first
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
