@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +19,8 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { createUser } from '@/services/userService';
 
 interface UserAuthFormProps {
   mode: 'login' | 'register';
@@ -25,35 +28,74 @@ interface UserAuthFormProps {
 }
 
 const formSchema = z.object({
+  name: z.string().optional(),
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
   password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
+});
+
+const registerSchema = formSchema.extend({
+    name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const currentSchema = mode === 'register' ? registerSchema : formSchema;
+
+  const form = useForm<z.infer<typeof currentSchema>>({
+    resolver: zodResolver(currentSchema),
     defaultValues: {
+      name: '',
       email: '',
       password: '',
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onSubmit(values: z.infer<typeof currentSchema>) {
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
-      // In a real app, you'd handle auth here.
-      // For now, we just redirect to the correct dashboard.
-      if (role === 'admin') {
-        router.push('/admin/dashboard');
-      } else {
-        router.push(`/${role}/dashboard`);
-      }
-    }, 1000);
+
+    if (mode === 'register') {
+        try {
+            await createUser({
+                name: values.name!,
+                email: values.email,
+                role: role === 'client' ? 'Cliente' : 'Profissional',
+                status: 'Ativo' // Default status for new users
+            });
+            toast({
+                title: "Conta Criada!",
+                description: "Seu cadastro foi realizado com sucesso.",
+            });
+             // Redirect after successful registration
+            if (role === 'admin') {
+                router.push('/admin/dashboard');
+            } else {
+                router.push(`/${role}/dashboard`);
+            }
+
+        } catch (error) {
+            console.error("Error creating user: ", error);
+            toast({
+                title: "Erro ao cadastrar",
+                description: "Não foi possível criar sua conta. Tente novamente.",
+                variant: "destructive",
+            });
+            setIsLoading(false);
+        }
+
+    } else {
+        // Login logic (for now, just redirecting)
+        setTimeout(() => {
+            setIsLoading(false);
+            if (role === 'admin') {
+                router.push('/admin/dashboard');
+            } else {
+                router.push(`/${role}/dashboard`);
+            }
+        }, 1000);
+    }
   }
 
   return (
@@ -61,6 +103,21 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
       <CardContent className="pt-6">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {mode === 'register' && (
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nome Completo</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Seu nome completo" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="email"

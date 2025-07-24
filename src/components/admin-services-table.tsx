@@ -1,39 +1,48 @@
 
 "use client";
 
-import { useState } from 'react';
-import { MoreHorizontal, PlusCircle } from "lucide-react";
+import { useState, useEffect } from 'react';
+import { MoreHorizontal, PlusCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-
-const initialServicesData = [
-  { id: 1, name: 'Serviços Elétricos', description: 'Instalação e reparo de sistemas elétricos.', technicians: 125 },
-  { id: 2, name: 'Encanamento', description: 'Reparos em vazamentos, instalações hidráulicas.', technicians: 98 },
-  { id: 3, name: 'Pintura Residencial', description: 'Pintura de interiores e exteriores.', technicians: 72 },
-  { id: 4, name: 'Montagem de Móveis', description: 'Montagem de móveis novos e usados.', technicians: 210 },
-  { id: 5, name: 'Jardinagem', description: 'Manutenção de jardins e áreas verdes.', technicians: 45 },
-];
-
-type Service = {
-  id: number;
-  name: string;
-  description: string;
-  technicians: number;
-};
+import { getServices, addService, updateService, deleteService, Service } from '@/services/serviceService';
 
 export default function AdminServicesTable() {
-  const [services, setServices] = useState<Service[]>(initialServicesData);
+  const [services, setServices] = useState<Service[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [formData, setFormData] = useState({ name: '', description: '' });
   const { toast } = useToast();
+
+  const fetchServices = async () => {
+    setIsLoading(true);
+    try {
+      const servicesData = await getServices();
+      setServices(servicesData);
+    } catch (error) {
+      console.error("Failed to fetch services:", error);
+      toast({
+        title: "Erro ao buscar serviços",
+        description: "Não foi possível carregar a lista de serviços.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchServices();
+  }, []);
+
 
   const openAddDialog = () => {
     setEditingService(null);
@@ -47,16 +56,25 @@ export default function AdminServicesTable() {
     setIsDialogOpen(true);
   };
 
-  const handleDeleteService = (serviceId: number) => {
-    setServices(services.filter(s => s.id !== serviceId));
-    toast({
-      title: "Serviço Excluído!",
-      description: "A categoria de serviço foi removida com sucesso.",
-      variant: "destructive"
-    });
+  const handleDeleteService = async (serviceId: string) => {
+    try {
+        await deleteService(serviceId);
+        await fetchServices(); // Refresh list
+        toast({
+            title: "Serviço Excluído!",
+            description: "A categoria de serviço foi removida com sucesso.",
+            variant: "destructive"
+        });
+    } catch (error) {
+        toast({
+            title: "Erro ao excluir",
+            description: "Não foi possível excluir o serviço.",
+            variant: "destructive"
+        });
+    }
   };
 
-  const handleSaveService = () => {
+  const handleSaveService = async () => {
     if (formData.name.trim() === '' || formData.description.trim() === '') {
         toast({
             title: "Erro",
@@ -66,27 +84,31 @@ export default function AdminServicesTable() {
         return;
     }
 
-    if (editingService) {
-      // Edit existing service
-      setServices(services.map(s => s.id === editingService.id ? { ...s, ...formData } : s));
-      toast({
-        title: "Serviço Atualizado!",
-        description: "A categoria de serviço foi atualizada com sucesso.",
-      });
-    } else {
-      // Add new service
-      const newService = {
-        id: Math.max(...services.map(s => s.id), 0) + 1,
-        ...formData,
-        technicians: 0,
-      };
-      setServices([...services, newService]);
-      toast({
-        title: "Serviço Adicionado!",
-        description: "A nova categoria de serviço foi criada com sucesso.",
-      });
+    try {
+        if (editingService) {
+            // Edit existing service
+            await updateService(editingService.id, formData);
+             toast({
+                title: "Serviço Atualizado!",
+                description: "A categoria de serviço foi atualizada com sucesso.",
+            });
+        } else {
+            // Add new service
+            await addService({ ...formData, technicians: 0 });
+            toast({
+                title: "Serviço Adicionado!",
+                description: "A nova categoria de serviço foi criada com sucesso.",
+            });
+        }
+        await fetchServices(); // Refresh list
+        setIsDialogOpen(false);
+    } catch (error) {
+         toast({
+            title: "Erro ao salvar",
+            description: "Não foi possível salvar o serviço. Verifique os dados e tente novamente.",
+            variant: "destructive"
+        });
     }
-    setIsDialogOpen(false);
   };
 
   return (
@@ -117,30 +139,47 @@ export default function AdminServicesTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {services.map(service => (
-              <TableRow key={service.id}>
-                <TableCell className="font-medium">
-                    {service.name}
-                    <div className="text-sm text-muted-foreground md:hidden">{service.description}</div>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{service.technicians}</TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button aria-haspopup="true" size="icon" variant="ghost">
-                        <MoreHorizontal className="h-4 w-4" />
-                        <span className="sr-only">Toggle menu</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Ações</DropdownMenuLabel>
-                      <DropdownMenuItem onClick={() => openEditDialog(service)}>Editar</DropdownMenuItem>
-                      <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteService(service.id)}>Excluir</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={3} className="text-center">
+                  <div className="flex justify-center items-center">
+                    <Loader2 className="mr-2 h-6 w-6 animate-spin" />
+                    Carregando serviços...
+                  </div>
                 </TableCell>
               </TableRow>
-            ))}
+            ) : services.length === 0 ? (
+               <TableRow>
+                 <TableCell colSpan={3} className="text-center">
+                   Nenhum serviço cadastrado.
+                 </TableCell>
+               </TableRow>
+            ) : (
+                services.map(service => (
+                <TableRow key={service.id}>
+                    <TableCell className="font-medium">
+                        {service.name}
+                        <div className="text-sm text-muted-foreground md:hidden">{service.description}</div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">{service.technicians || 0}</TableCell>
+                    <TableCell>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                        <Button aria-haspopup="true" size="icon" variant="ghost">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Toggle menu</span>
+                        </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Ações</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => openEditDialog(service)}>Editar</DropdownMenuItem>
+                        <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteService(service.id)}>Excluir</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    </TableCell>
+                </TableRow>
+                ))
+            )}
           </TableBody>
         </Table>
       </CardContent>

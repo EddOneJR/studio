@@ -4,7 +4,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2, PlusCircle, Check, Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -12,17 +12,11 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { Checkbox } from './ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { ScrollArea } from './ui/scroll-area';
 import { cn } from '@/lib/utils';
-
-const initialServices = [
-  { id: 'eletrica', label: 'Serviços Elétricos' },
-  { id: 'encanamento', label: 'Encanamento' },
-  { id: 'pintura', label: 'Pintura' },
-  { id: 'jardinagem', label: 'Jardinagem' },
-  { id: 'montagem', label: 'Montagem de Móveis' },
-];
+import { getUser, updateUser } from '@/services/userService';
+import { getServices, addService, updateService as updateServiceCategory, Service as ServiceCategory } from '@/services/serviceService';
 
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'O nome é obrigatório.' }),
@@ -34,11 +28,15 @@ const profileSchema = z.object({
   }),
 });
 
+// Mock user ID - in a real app, this would come from the auth context
+const MOCK_PROFESSIONAL_ID = "carlos.andrade@example.com"; 
+
 export default function ProfessionalProfileForm() {
   const [isLoading, setIsLoading] = useState(false);
+  const [isDataLoading, setIsDataLoading] = useState(true);
   const [isAddServiceDialogOpen, setIsAddServiceDialogOpen] = useState(false);
   const [newService, setNewService] = useState("");
-  const [availableServices, setAvailableServices] = useState(initialServices);
+  const [availableServices, setAvailableServices] = useState<ServiceCategory[]>([]);
 
   const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [editingServiceLabel, setEditingServiceLabel] = useState("");
@@ -47,34 +45,73 @@ export default function ProfessionalProfileForm() {
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      name: 'Carlos Andrade',
-      email: 'carlos.andrade@example.com',
-      phone: '(11) 98765-4321',
-      bio: 'Sou um profissional com mais de 10 anos de experiência em reparos elétricos e hidráulicos, focado em oferecer um serviço de qualidade e segurança para meus clientes.',
-      services: ['eletrica', 'encanamento'],
+      name: '',
+      email: '',
+      phone: '',
+      bio: '',
+      services: [],
     },
   });
 
-  function handleAddService() {
+  const fetchProfileData = async () => {
+    setIsDataLoading(true);
+    try {
+        const [userData, servicesData] = await Promise.all([
+            getUser(MOCK_PROFESSIONAL_ID),
+            getServices()
+        ]);
+
+        if (userData) {
+            form.reset({
+                name: userData.name || '',
+                email: userData.email || '',
+                phone: userData.phone || '',
+                bio: userData.bio || '',
+                services: userData.services || [],
+            });
+        }
+        setAvailableServices(servicesData);
+    } catch (error) {
+        console.error("Failed to fetch profile data:", error);
+        toast({
+            title: "Erro ao carregar dados",
+            description: "Não foi possível buscar as informações do perfil.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsDataLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfileData();
+  }, []);
+
+  async function handleAddService() {
     if (newService.trim() !== "") {
-      const newServiceId = newService.toLowerCase().replace(/\s+/g, '-');
-      if (!availableServices.some(s => s.id === newServiceId)) {
-        setAvailableServices([...availableServices, { id: newServiceId, label: newService }]);
+      try {
+        const newServiceDoc = await addService({ name: newService, description: "Serviço adicionado por profissional.", technicians: 0});
+        setAvailableServices([...availableServices, { id: newServiceDoc.id, name: newService, description: "Serviço adicionado por profissional.", technicians: 0 }]);
         const currentServices = form.getValues("services");
-        form.setValue("services", [...currentServices, newServiceId]);
+        form.setValue("services", [...currentServices, newServiceDoc.id]);
+        setNewService("");
+        setIsAddServiceDialogOpen(false);
+        toast({
+            title: "Serviço Adicionado!",
+            description: `O serviço "${newService}" foi adicionado à sua lista.`,
+        });
+      } catch (error) {
+         toast({
+            title: "Erro ao adicionar serviço",
+            variant: "destructive",
+        });
       }
-      setNewService("");
-      setIsAddServiceDialogOpen(false);
-      toast({
-        title: "Serviço Adicionado!",
-        description: `O serviço "${newService}" foi adicionado à sua lista.`,
-      });
     }
   }
 
-  function handleEditService(service: { id: string; label: string; }) {
+  function handleEditService(service: ServiceCategory) {
     setEditingServiceId(service.id);
-    setEditingServiceLabel(service.label);
+    setEditingServiceLabel(service.name);
   }
 
   function handleCancelEdit() {
@@ -82,33 +119,59 @@ export default function ProfessionalProfileForm() {
     setEditingServiceLabel("");
   }
 
-  function handleSaveService() {
+  async function handleSaveService() {
     if (!editingServiceId || editingServiceLabel.trim() === "") return;
-
-    setAvailableServices(prev =>
-      prev.map(s =>
-        s.id === editingServiceId ? { ...s, label: editingServiceLabel.trim() } : s
-      )
-    );
-    toast({
-      title: "Serviço Atualizado!",
-      description: `O nome do serviço foi alterado para "${editingServiceLabel.trim()}".`,
-    });
-    handleCancelEdit();
+    try {
+        await updateServiceCategory(editingServiceId, { name: editingServiceLabel.trim() });
+        setAvailableServices(prev =>
+            prev.map(s =>
+                s.id === editingServiceId ? { ...s, name: editingServiceLabel.trim() } : s
+            )
+        );
+        toast({
+            title: "Serviço Atualizado!",
+            description: `O nome do serviço foi alterado para "${editingServiceLabel.trim()}".`,
+        });
+        handleCancelEdit();
+    } catch (error) {
+         toast({
+            title: "Erro ao atualizar",
+            variant: "destructive",
+        });
+    }
   }
 
 
-  function onSubmit(values: z.infer<typeof profileSchema>) {
+  async function onSubmit(values: z.infer<typeof profileSchema>) {
     setIsLoading(true);
-    console.log(values);
-    console.log("Serviços disponíveis atualizados:", availableServices);
-    setTimeout(() => {
-      setIsLoading(false);
-      toast({
-        title: 'Perfil Atualizado!',
-        description: 'Suas informações foram salvas com sucesso.',
-      });
-    }, 1000);
+    try {
+        await updateUser(MOCK_PROFESSIONAL_ID, {
+            name: values.name,
+            phone: values.phone,
+            bio: values.bio,
+            services: values.services
+        });
+        toast({
+            title: 'Perfil Atualizado!',
+            description: 'Suas informações foram salvas com sucesso.',
+        });
+    } catch (error) {
+        toast({
+            title: 'Erro ao Salvar',
+            description: 'Não foi possível atualizar suas informações.',
+            variant: "destructive"
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  }
+
+  if (isDataLoading) {
+    return (
+        <div className="flex justify-center items-center p-8">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    )
   }
 
   return (
@@ -190,7 +253,7 @@ export default function ProfessionalProfileForm() {
                   </div>
                   <Dialog open={isAddServiceDialogOpen} onOpenChange={setIsAddServiceDialogOpen}>
                     <DialogTrigger asChild>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" type="button">
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Adicionar Serviço
                       </Button>
@@ -211,8 +274,8 @@ export default function ProfessionalProfileForm() {
                         />
                       </div>
                       <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsAddServiceDialogOpen(false)}>Cancelar</Button>
-                        <Button onClick={handleAddService}>Adicionar</Button>
+                        <Button variant="outline" type="button" onClick={() => setIsAddServiceDialogOpen(false)}>Cancelar</Button>
+                        <Button onClick={handleAddService} type="button">Adicionar</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -248,9 +311,9 @@ export default function ProfessionalProfileForm() {
                                   checked={field.value?.includes(item.id)}
                                   onCheckedChange={(checked) => {
                                     return checked
-                                      ? field.onChange([...field.value, item.id])
+                                      ? field.onChange([...(field.value || []), item.id])
                                       : field.onChange(
-                                          field.value?.filter(
+                                          (field.value || [])?.filter(
                                             (value) => value !== item.id
                                           )
                                         )
@@ -258,7 +321,7 @@ export default function ProfessionalProfileForm() {
                                 />
                               </FormControl>
                               <FormLabel className="font-normal">
-                                {item.label}
+                                {item.name}
                               </FormLabel>
                             </FormItem>
                           )}
@@ -283,7 +346,7 @@ export default function ProfessionalProfileForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
+        <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading || isDataLoading}>
           {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Salvar Alterações
         </Button>

@@ -1,28 +1,58 @@
 
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export interface User {
-  id: string;
+  id: string; // Document ID (usually email)
   name: string;
   email: string;
   role: 'Cliente' | 'Profissional' | 'Admin';
   status: 'Ativo' | 'Inativo' | 'Pendente';
+  phone?: string;
+  bio?: string;
+  services?: string[]; // Array of service IDs
 }
 
+const usersCol = collection(db, 'users');
+
+// Get a list of all users
 export async function getUsers(): Promise<User[]> {
-  const usersCol = collection(db, 'users');
   const userSnapshot = await getDocs(usersCol);
-  const userList = userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
-  
-  // Se não houver usuários no banco, retorna uma lista de exemplo
-  if (userList.length === 0) {
-    return [
-      { id: '1', name: 'João Silva (Exemplo)', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
-      { id: '2', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
-      { id: '3', name: 'Maria Oliveira (Exemplo)', email: 'maria.oliveira@example.com', role: 'Cliente', status: 'Inativo' },
+  if (userSnapshot.empty) {
+     return [
+      { id: 'joao.silva@example.com', name: 'João Silva (Exemplo)', email: 'joao.silva@example.com', role: 'Cliente', status: 'Ativo' },
+      { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' },
+      { id: 'maria.oliveira@example.com', name: 'Maria Oliveira (Exemplo)', email: 'maria.oliveira@example.com', role: 'Cliente', status: 'Inativo' },
     ];
   }
-  
-  return userList;
+  return userSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+}
+
+// Get a single user by their ID (email)
+export async function getUser(id: string): Promise<User | null> {
+    const userDocRef = doc(db, 'users', id);
+    const userSnapshot = await getDoc(userDocRef);
+
+    if (userSnapshot.exists()) {
+        return { id: userSnapshot.id, ...userSnapshot.data() } as User;
+    } else {
+        console.warn(`User with id ${id} not found.`);
+        // Returning a mock for the example user to work
+        if (id === "carlos.andrade@example.com") {
+             return { id: 'carlos.andrade@example.com', name: 'Carlos Andrade (Exemplo)', email: 'carlos.andrade@example.com', role: 'Profissional', status: 'Ativo' };
+        }
+        return null;
+    }
+}
+
+// Create a new user
+export async function createUser(userData: Omit<User, 'id'>): Promise<void> {
+    const userDocRef = doc(db, 'users', userData.email);
+    await setDoc(userDocRef, userData);
+}
+
+// Update an existing user
+export async function updateUser(id: string, userData: Partial<Omit<User, 'id' | 'email'>>): Promise<void> {
+    const userDocRef = doc(db, 'users', id);
+    await updateDoc(userDocRef, userData);
 }
