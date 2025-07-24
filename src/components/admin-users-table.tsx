@@ -13,14 +13,15 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { getUsers, User, deleteUser as deleteUserService, updateUserStatus as updateUserStatusService } from '@/services/userService';
-import { createUser } from '@/ai/flows/user-actions';
+import { getUsers, User, deleteUser as deleteUserService, updateUserStatus as updateUserStatusService, updateUser } from '@/services/userService';
+import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export default function AdminUsersTable() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isActionLoading, setIsActionLoading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<'add' | 'edit' | 'delete'>('add');
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -88,14 +89,13 @@ export default function AdminUsersTable() {
       return;
     }
     
-    setIsLoading(true);
+    setIsActionLoading(true);
     try {
       if (dialogMode === 'add') {
         await createUser({ name, email, role });
         toast({ title: "Usuário Criado!", description: `Um e-mail foi enviado para ${email} para definição de senha.` });
       } else if (dialogMode === 'edit' && selectedUser) {
-        // Update logic will go here. Needs a new flow. For now, just logging.
-        console.log("Updating user:", selectedUser.id, { name, role });
+        await updateUser(selectedUser.id, { name, role });
         toast({ title: "Usuário atualizado com sucesso!" });
       }
       await fetchUsers();
@@ -105,13 +105,13 @@ export default function AdminUsersTable() {
       console.error("Error saving user:", error);
       toast({ title: "Erro ao salvar usuário", description: error.message, variant: "destructive" });
     } finally {
-      setIsLoading(false);
+      setIsActionLoading(false);
     }
   };
 
   const handleDeleteUser = async () => {
       if (!selectedUser) return;
-      setIsLoading(true);
+      setIsActionLoading(true);
       try {
           await deleteUserService(selectedUser.id);
           toast({ title: "Usuário Excluído!", description: `${selectedUser.name} foi removido(a) da plataforma.` });
@@ -122,8 +122,22 @@ export default function AdminUsersTable() {
           console.error("Error deleting user:", error);
           toast({ title: "Erro ao excluir usuário", description: error.message, variant: "destructive" });
       } finally {
-          setIsLoading(false);
+          setIsActionLoading(false);
       }
+  };
+
+   const handlePasswordReset = async () => {
+    if (!selectedUser) return;
+    setIsActionLoading(true);
+    try {
+      await sendPasswordResetEmail({ email: selectedUser.email });
+      toast({ title: "E-mail de redefinição enviado!", description: `Um e-mail foi enviado para ${selectedUser.email}.` });
+      setIsDialogOpen(false);
+    } catch (error: any) {
+      toast({ title: "Erro ao enviar e-mail", description: error.message, variant: "destructive" });
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   const handleToggleUserStatus = async (user: User) => {
@@ -134,7 +148,7 @@ export default function AdminUsersTable() {
       return;
     }
 
-    setIsLoading(true);
+    setIsActionLoading(true);
     try {
         await updateUserStatusService(user.id, newStatus);
         toast({ title: "Status Alterado!", description: `O usuário ${user.name} foi ${actionText === 'inativar' ? 'inativado' : 'reativado'} com sucesso.` });
@@ -142,7 +156,7 @@ export default function AdminUsersTable() {
     } catch (error: any) {
         toast({ title: `Erro ao ${actionText}`, description: error.message, variant: "destructive" });
     } finally {
-        setIsLoading(false);
+        setIsActionLoading(false);
     }
   };
 
@@ -188,7 +202,7 @@ export default function AdminUsersTable() {
                 <TableCell>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                    <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isLoading}>
+                    <Button aria-haspopup="true" size="icon" variant="ghost" disabled={isActionLoading}>
                         <MoreHorizontal className="h-4 w-4" />
                         <span className="sr-only">Toggle menu</span>
                     </Button>
@@ -266,8 +280,8 @@ export default function AdminUsersTable() {
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
-                        <Button variant="destructive" onClick={handleDeleteUser} disabled={isLoading}>
-                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        <Button variant="destructive" onClick={handleDeleteUser} disabled={isActionLoading}>
+                            {isActionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Excluir
                         </Button>
                     </DialogFooter>
@@ -303,12 +317,22 @@ export default function AdminUsersTable() {
                             </Select>
                         </div>
                     </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
-                        <Button type="submit" onClick={handleSaveUser} disabled={isLoading}>
-                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                             Salvar
-                        </Button>
+                    <DialogFooter className='justify-between'>
+                       <div>
+                         {dialogMode === 'edit' && (
+                            <Button variant="link" className="p-0 h-auto" onClick={handlePasswordReset} disabled={isActionLoading}>
+                                {isActionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Redefinir Senha por E-mail
+                            </Button>
+                         )}
+                       </div>
+                       <div>
+                            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>Cancelar</Button>
+                            <Button type="submit" onClick={handleSaveUser} disabled={isActionLoading} className='ml-2'>
+                                {isActionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Salvar
+                            </Button>
+                       </div>
                     </DialogFooter>
                 </>
             )}
