@@ -13,7 +13,7 @@ import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail as firebaseSendPasswordResetEmail,
 } from 'firebase/auth';
-import { auth, db } from '@/lib/firebase';
+import { auth, db, adminAuth } from '@/lib/firebase';
 import { doc, setDoc, updateDoc } from 'firebase/firestore';
 import { updateUser as updateUserService } from '@/services/userService';
 
@@ -66,27 +66,34 @@ const createUserFlow = ai.defineFlow(
     try {
       const { email, password, name, role } = input;
       
-      // 1. Create user in Firebase Authentication
+      const userExists = await adminAuth.getUserByEmail(email).catch(() => null);
+
+      if (userExists && password) {
+         throw new Error('Este e-mail já está registrado na autenticação. Tente fazer login ou redefinir sua senha.');
+      }
+
       if (password) {
-        // User is registering themselves
+        // User is registering themselves or admin is creating with a password
         await createUserWithEmailAndPassword(auth, email, password);
       } else {
-        // Admin is creating the user
-        // As a workaround for client-side SDK limitations, we create the user with a temporary password 
-        // and immediately send a password reset link.
-        const tempPassword = Math.random().toString(36).slice(-8);
-        await createUserWithEmailAndPassword(auth, email, tempPassword);
+        // Admin is creating the user without a password, send reset link
+        if (!userExists) {
+            // As a workaround for client-side SDK limitations, we create the user with a temporary password 
+            // and immediately send a password reset link.
+            const tempPassword = Math.random().toString(36).slice(-8);
+            await createUserWithEmailAndPassword(auth, email, tempPassword);
+        }
         await firebaseSendPasswordResetEmail(auth, email);
       }
       
-      // 2. Create user document in Firestore regardless of creation method
+      // Create or update user document in Firestore
       const userDocRef = doc(db, 'users', email);
       await setDoc(userDocRef, {
         name,
         email,
         role,
         status: 'Ativo', // Default status for new users
-      });
+      }, { merge: true }); // Use merge to avoid overwriting existing data if only auth was missing
 
       return { success: true, message: 'User created successfully.' };
     } catch (error: any) {
