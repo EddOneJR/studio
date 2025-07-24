@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import Image from 'next/image';
@@ -10,7 +11,12 @@ export default function AppHeader() {
           <Image src="/logo.png" alt="Help3 Logo" width={80} height={80} />
         </Link>
         <div className="ml-auto flex items-center space-x-2">
-          
+           <Button variant="ghost" asChild>
+            <Link href="/login">Login</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/register">Cadastre-se</Link>
+          </Button>
         </div>
       </div>
     </header>

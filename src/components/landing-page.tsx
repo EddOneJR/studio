@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/app-header';
@@ -23,9 +24,22 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
-                 
+                   <Button asChild size="lg">
+                    <Link href="/register">Encontrar um Profissional</Link>
+                  </Button>
+                  <Button asChild variant="secondary" size="lg">
+                    <Link href="/register">Sou um Profissional</Link>
+                  </Button>
                 </div>
               </div>
+              <Image
+                src="https://placehold.co/600x400.png"
+                width="600"
+                height="400"
+                alt="Hero"
+                className="mx-auto aspect-video overflow-hidden rounded-xl object-cover sm:w-full lg:order-last lg:aspect-square"
+                data-ai-hint="people maintenance work"
+              />
            </div>
           </div>
         </section>

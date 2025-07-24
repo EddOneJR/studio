@@ -1,3 +1,4 @@
+
 import AppHeader from '@/components/app-header';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
