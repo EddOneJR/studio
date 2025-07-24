@@ -1,21 +1,13 @@
 
 'use server';
-/**
- * @fileOverview Fluxos de gerenciamento de usuários para Firebase Authentication e Firestore.
- *
- * - createUser - Cria um usuário no Firebase Auth e Firestore.
- * - sendPasswordResetEmail - Envia um e-mail de redefinição de senha.
- */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { doc, setDoc } from 'firebase/firestore';
 
-// Define esquemas para entrada
 const CreateUserInputSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6), 
+  password: z.string().min(6),
   name: z.string(),
   role: z.enum(['Cliente', 'Profissional', 'Admin']),
 });
@@ -24,97 +16,71 @@ const SendPasswordResetEmailInputSchema = z.object({
   email: z.string().email(),
 });
 
-const UpdateUserStatusInputSchema = z.object({
-    userId: z.string(),
-    status: z.enum(['Ativo', 'Inativo', 'Pendente']),
-});
-
-
-// Define o esquema de saída (pode ser uma confirmação simples)
-const ActionOutputSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-});
-
-// Funções de wrapper exportadas
 export async function createUser(input: z.infer<typeof CreateUserInputSchema>) {
-  return await createUserFlow(input);
-}
-
-export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
-    return await sendPasswordResetEmailFlow(input);
-}
-
-export async function updateUserStatus(input: z.infer<typeof UpdateUserStatusInputSchema>) {
-    const userDocRef = doc(adminDb, 'users', input.userId);
-    await setDoc(userDocRef, { status: input.status }, { merge: true });
-    return { success: true, message: 'Status do usuário atualizado com sucesso.' };
-}
-
-
-// Fluxos Genkit
-const createUserFlow = ai.defineFlow(
-  {
-    name: 'createUserFlow',
-    inputSchema: CreateUserInputSchema,
-    outputSchema: ActionOutputSchema,
-  },
-  async (input) => {
     try {
-      const { email, password, name, role } = input;
-      
-      // Criar usuário no Firebase Auth. O SDK do Admin já verifica se o e-mail existe
-      // e lança um erro 'auth/email-already-exists' se for o caso.
-      await adminAuth.createUser({
-        email: email,
-        password: password,
-        displayName: name,
-      });
+        const { email, password, name, role } = CreateUserInputSchema.parse(input);
 
-      // Criar documento de usuário no Firestore.
-      // Usando e-mail como ID do documento.
-      const userDocRef = doc(adminDb, 'users', email);
-      await setDoc(userDocRef, {
-        name,
-        email,
-        role,
-        status: 'Ativo', // Status padrão para novos usuários
-      }, { merge: true });
+        // Check if user already exists in Auth
+        try {
+            await adminAuth.getUserByEmail(email);
+            // If the above line doesn't throw, user exists.
+            throw new Error('Este e-mail já está em uso por outra conta.');
+        } catch (error: any) {
+            // "user-not-found" is the expected error if the user does not exist, so we can proceed.
+            if (error.code !== 'auth/user-not-found') {
+                throw error; // Re-throw other auth errors (e.g., connection issues)
+            }
+        }
 
-      return { success: true, message: 'Usuário criado com sucesso.' };
+        // Create user in Firebase Auth
+        await adminAuth.createUser({
+            email: email,
+            password: password,
+            displayName: name,
+        });
+
+        // Create user document in Firestore.
+        const userDocRef = doc(adminDb, 'users', email);
+        await setDoc(userDocRef, {
+            name,
+            email,
+            role,
+            status: 'Ativo', // Default status for new users
+        }, { merge: true });
+
+        return { success: true, message: 'Usuário criado com sucesso.' };
 
     } catch (error: any) {
-      console.error('Erro no Fluxo de Criação de Usuário:', error);
-       if (error.code === 'auth/email-already-exists') {
-        throw new Error('Este e-mail já está em uso por outra conta.');
-      }
-      throw new Error(error.message || 'Ocorreu um erro desconhecido durante a criação do usuário.');
+        console.error('Erro na Criação de Usuário:', error);
+        throw new Error(error.message || 'Ocorreu um erro desconhecido durante a criação do usuário.');
     }
-  }
-);
+}
 
-const sendPasswordResetEmailFlow = ai.defineFlow(
-    {
-        name: 'sendPasswordResetEmailFlow',
-        inputSchema: SendPasswordResetEmailInputSchema,
-        outputSchema: ActionOutputSchema,
-    },
-    async ({ email }) => {
-        try {
-            // A chamada para generatePasswordResetLink já verifica se o usuário existe.
-            // O link é gerado pelo Firebase e enviado automaticamente.
-            await adminAuth.generatePasswordResetLink(email);
-            return { success: true, message: 'E-mail de redefinição de senha enviado.' };
-        } catch (error: any) {
-            console.error('Erro no Fluxo de Envio de E-mail de Redefinição de Senha:', error);
-             if (error.code === 'auth/user-not-found') {
-                throw new Error('Nenhum usuário encontrado com este e-mail.');
-             }
-             if (error.code === 'auth/configuration-not-found') {
-                console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL no arquivo .env.");
-                throw new Error('Erro de configuração do servidor. Por favor, tente novamente mais tarde.');
-             }
-            throw new Error(error.message || 'Ocorreu um erro desconhecido.');
+
+export async function sendPasswordResetEmail(input: z.infer<typeof SendPasswordResetEmailInputSchema>) {
+    try {
+        const { email } = SendPasswordResetEmailInputSchema.parse(input);
+        // This will send the password reset link. It implicitly checks for user existence.
+        await adminAuth.generatePasswordResetLink(email);
+        return { success: true, message: 'E-mail de redefinição de senha enviado.' };
+    } catch (error: any) {
+        console.error('Erro no Envio de E-mail de Redefinição de Senha:', error);
+        if (error.code === 'auth/user-not-found') {
+            throw new Error('Nenhum usuário encontrado com este e-mail.');
         }
+        if (error.code === 'auth/configuration-not-found') {
+            console.error("ERRO FATAL: A configuração do Firebase Admin não foi encontrada. Verifique as variáveis de ambiente FIREBASE_PRIVATE_KEY e FIREBASE_CLIENT_EMAIL no arquivo .env.");
+            throw new Error('Erro de configuração do servidor. Por favor, tente novamente mais tarde.');
+        }
+        throw new Error(error.message || 'Ocorreu um erro desconhecido.');
     }
-);
+}
+
+export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativo' | 'Pendente') {
+    if (!userId) {
+        throw new Error("User ID is required.");
+    }
+    const userDocRef = doc(adminDb, 'users', userId);
+    await setDoc(userDocRef, { status: status }, { merge: true });
+    return { success: true, message: 'Status do usuário atualizado com sucesso.' };
+}

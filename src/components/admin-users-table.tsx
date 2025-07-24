@@ -13,8 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { getUsers, User, deleteUser as deleteUserService, updateUserStatus as updateUserStatusService, updateUser } from '@/services/userService';
-import { createUser, sendPasswordResetEmail } from '@/ai/flows/user-actions';
+import { getUsers, User, deleteUser as deleteUserService, updateUser } from '@/services/userService';
+import { createUser, sendPasswordResetEmail, updateUserStatus } from '@/ai/flows/user-actions';
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -93,7 +93,7 @@ export default function AdminUsersTable() {
     try {
       if (dialogMode === 'add') {
         // In 'add' mode, we don't send a password. The flow handles it.
-        await createUser({ name, email, role });
+        await createUser({ name, email, role, password: Math.random().toString(36).slice(-8) }); // Generate random pass, user will reset
         toast({ title: "Usuário Criado!", description: `Um e-mail foi enviado para ${email} para definição de senha.` });
       } else if (dialogMode === 'edit' && selectedUser) {
         await updateUser(selectedUser.id, { name, role });
@@ -151,7 +151,7 @@ export default function AdminUsersTable() {
 
     setIsActionLoading(true);
     try {
-        await updateUserStatusService(user.id, newStatus);
+        await updateUserStatus(user.id, newStatus);
         toast({ title: "Status Alterado!", description: `O usuário ${user.name} foi ${actionText === 'inativar' ? 'inativado' : 'reativado'} com sucesso.` });
         await fetchUsers();
     } catch (error: any) {

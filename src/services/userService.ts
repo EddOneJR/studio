@@ -1,7 +1,7 @@
 
 import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { updateUserStatus as updateUserStatusFlow } from '@/ai/flows/user-actions';
+import { updateUserStatus as updateUserStatusAction } from '@/ai/flows/user-actions';
 
 export interface User {
   id: string; // ID do documento (geralmente e-mail)
@@ -51,8 +51,7 @@ export async function updateUser(id: string, userData: Partial<Omit<User, 'id' |
 
 // Atualizar o status de um usuário
 export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativo' | 'Pendente'): Promise<void> {
-  // Esta função agora chama o fluxo Genkit para segurança e centralização
-  await updateUserStatusFlow({ userId, status });
+  await updateUserStatusAction(userId, status);
 }
 
 // Excluir um documento de usuário do Firestore
