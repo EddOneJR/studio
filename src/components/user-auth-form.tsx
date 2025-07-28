@@ -82,9 +82,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
   async function onSubmit(values: z.infer<typeof currentSchema>) {
     setIsLoading(true);
+    const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
 
     if (mode === 'register') {
-        const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
         try {
             const response = await fetch('/api/create-user', {
               method: 'POST',
@@ -151,8 +151,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                 return;
             }
             
-            const expectedRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
-            if (userProfile.role !== expectedRole) {
+            if (userProfile.role !== registrationRole) {
                  await signOut(auth);
                  toast({
                     title: "Acesso Negado",
