@@ -6,8 +6,9 @@ import { getFirestore } from 'firebase-admin/firestore';
 // Função para inicializar o Firebase Admin SDK
 function initializeAdminApp(): App {
   // Evita reinicializações múltiplas, que causam erros.
-  if (getApps().find(app => app.name === 'admin')) {
-    return getApp('admin');
+  const existingApp = getApps().find(app => app.name === 'admin');
+  if (existingApp) {
+    return existingApp;
   }
 
   // Lê as credenciais das variáveis de ambiente
