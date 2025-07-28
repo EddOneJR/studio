@@ -1,13 +1,11 @@
 
 'use server';
 
-import { z } from 'zod';
-import { adminAuth, adminDb } from '@/lib/firebase-admin';
-import { doc, setDoc } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
+import { doc, updateDoc } from 'firebase/firestore';
 
 // A função de criação de usuário foi movida permanentemente para a API Route /api/create-user
 // para garantir a inicialização correta do Firebase Admin e resolver problemas de credenciais.
-// A lógica de criação de usuário deve ser chamada via fetch a partir do client-side.
 export async function createUser(input: any) {
     throw new Error("A função createUser foi movida para /api/create-user. Por favor, use esse endpoint.");
 }
@@ -23,6 +21,6 @@ export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativ
         throw new Error("User ID is required.");
     }
     const userDocRef = doc(adminDb, 'users', userId);
-    await setDoc(userDocRef, { status: status }, { merge: true });
+    await updateDoc(userDocRef, { status: status });
     return { success: true, message: 'Status do usuário atualizado com sucesso.' };
 }

@@ -37,6 +37,7 @@ export async function getUser(id: string): Promise<User | null> {
 }
 
 // Criar um novo documento de usuário no Firestore
+// Esta função é para uso no lado do cliente ou servidor, mas a criação de usuário com Auth deve usar a API
 export async function createUserDocument(id: string, data: Omit<User, 'id'>): Promise<void> {
     const userDocRef = doc(db, 'users', id);
     await setDoc(userDocRef, data);
@@ -51,6 +52,7 @@ export async function updateUser(id: string, userData: Partial<Omit<User, 'id' |
 
 // Atualizar o status de um usuário
 export async function updateUserStatus(userId: string, status: 'Ativo' | 'Inativo' | 'Pendente'): Promise<void> {
+  // Chamada direta para a server action
   await updateUserStatusAction(userId, status);
 }
 
