@@ -33,7 +33,7 @@ interface UserAuthFormProps {
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
-  password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
+  password: z.string().min(1, { message: 'A senha é obrigatória.' }),
 });
 
 const registerSchema = loginSchema.extend({
@@ -48,8 +48,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const { toast } = useToast();
 
   const currentSchema = mode === 'register' ? registerSchema : loginSchema;
+  type FormValues = z.infer<typeof currentSchema>;
 
-  const form = useForm<z.infer<typeof currentSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(currentSchema),
     defaultValues: {
       name: '',
@@ -80,105 +81,106 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
     }
   };
 
-  async function onSubmit(values: z.infer<typeof currentSchema>) {
-    setIsLoading(true);
+  const handleRegister = async (values: FormValues) => {
     const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
+    
+    try {
+        const response = await fetch('/api/create-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: (values as z.infer<typeof registerSchema>).name,
+            email: values.email,
+            password: values.password,
+            role: registrationRole,
+          }),
+        });
+        
+        const result = await response.json();
 
-    if (mode === 'register') {
-        try {
-            const response = await fetch('/api/create-user', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                name: (values as z.infer<typeof registerSchema>).name,
-                email: values.email,
-                password: values.password,
-                role: registrationRole,
-              }),
-            });
-            
-            const result = await response.json();
-
-            if (!response.ok) {
-              throw new Error(result.message || 'Falha ao criar usuário.');
-            }
-
-            toast({
-                title: "Conta Criada!",
-                description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
-            });
-            
-            const specialEmails = ['jjuniorfla2@gmail.com', 'master@help3.com'];
-            if(specialEmails.includes(values.email.toLowerCase())) {
-                router.push('/login');
-            } else {
-                 await signInWithEmailAndPassword(auth, values.email, values.password);
-                 const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
-                 router.push(destination);
-            }
-
-        } catch (error: any) {
-            toast({
-                title: "Erro ao cadastrar",
-                description: error.message,
-                variant: "destructive",
-            });
-        } finally {
-            setIsLoading(false);
+        if (!response.ok) {
+          throw new Error(result.message || 'Falha ao criar usuário.');
         }
 
-    } else { // Lógica de Login
-        try {
-            const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-            
-            const userProfile = await getUser(userCredential.user.uid);
-
-            if (!userProfile) {
-                await signOut(auth);
-                toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado. Entre em contato com o suporte.", variant: "destructive" });
-                setIsLoading(false);
-                return;
-            }
-
-            if (userProfile.status === 'Inativo') {
-                await signOut(auth);
-                toast({
-                    title: "Acesso Negado",
-                    description: "Sua conta está inativa. Entre em contato com o suporte.",
-                    variant: "destructive"
-                });
-                setIsLoading(false);
-                return;
-            }
-            
-            if (userProfile.role !== registrationRole) {
-                 await signOut(auth);
-                 toast({
-                    title: "Acesso Negado",
-                    description: `Este usuário não tem permissão de '${role}'. Por favor, use a aba correta.`,
-                    variant: "destructive"
-                });
-                setIsLoading(false);
-                return;
-            }
-
-            toast({ title: "Login realizado com sucesso!" });
-            const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
-            router.push(destination);
-
-        } catch (error: any) {
-            console.error("Login error:", error);
-            let errorMessage = "E-mail ou senha inválidos.";
-            if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-email') {
-                errorMessage = "Nenhum usuário encontrado com este e-mail.";
-            } else if (error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-                errorMessage = "Senha incorreta. Tente novamente.";
-            }
-            toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
-        } finally {
-            setIsLoading(false);
+        toast({
+            title: "Conta Criada!",
+            description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
+        });
+        
+        // Se for o admin master, apenas redireciona para a página de login para usar a nova senha
+        if(values.email.toLowerCase() === 'master@help3.com') {
+            router.push('/login');
+            return;
         }
+
+        // Para usuários normais, faz o login automaticamente após o cadastro
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+        const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
+        router.push(destination);
+
+    } catch (error: any) {
+        toast({
+            title: "Erro ao cadastrar",
+            description: error.message,
+            variant: "destructive",
+        });
     }
+  }
+
+  const handleLogin = async (values: FormValues) => {
+    const loginRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
+    try {
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+        
+        const userProfile = await getUser(userCredential.user.uid);
+
+        if (!userProfile) {
+            await signOut(auth);
+            toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados. Entre em contato com o suporte.", variant: "destructive" });
+            return;
+        }
+
+        if (userProfile.status !== 'Ativo') {
+            await signOut(auth);
+            toast({
+                title: "Acesso Negado",
+                description: `Sua conta está com o status "${userProfile.status}". Entre em contato com o suporte.`,
+                variant: "destructive"
+            });
+            return;
+        }
+        
+        if (userProfile.role !== loginRole) {
+             await signOut(auth);
+             toast({
+                title: "Acesso Negado",
+                description: `Este usuário não tem permissão de '${role}'. Por favor, use a aba correta.`,
+                variant: "destructive"
+            });
+            return;
+        }
+
+        toast({ title: "Login realizado com sucesso!" });
+        const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
+        router.push(destination);
+
+    } catch (error: any) {
+        let errorMessage = "E-mail ou senha inválidos.";
+        if (error.code === 'auth/invalid-credential') {
+            errorMessage = "Credenciais inválidas. Verifique seu e-mail e senha.";
+        }
+        toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
+    }
+  }
+
+  async function onSubmit(values: FormValues) {
+    setIsLoading(true);
+    if (mode === 'register') {
+      await handleRegister(values);
+    } else {
+      await handleLogin(values);
+    }
+    setIsLoading(false);
   }
 
   return (
@@ -236,7 +238,6 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
                         </Button>
                     </div>
                 )}
-
 
                 <Button type="submit" className="w-full bg-accent hover:bg-accent/90" disabled={isLoading}>
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
