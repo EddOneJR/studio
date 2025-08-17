@@ -2,13 +2,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, doc, setDoc } from 'firebase-admin/firestore';
-import { adminApp } from '@/lib/firebase-admin';
+import { adminApp, adminAuth, adminDb } from '@/lib/firebase-admin';
 
 export async function POST(req: NextRequest) {
   try {
-    const adminAuth = getAuth(adminApp);
-    const adminDb = getFirestore(adminApp);
-
     const body = await req.json();
     const { email, password, name, role } = body;
 
@@ -20,7 +17,7 @@ export async function POST(req: NextRequest) {
             // Atualiza a senha e o nome se o usuário já existir
             await adminAuth.updateUser(userRecord.uid, {
                 password: 'master123',
-                displayName: name || 'Master Admin', // Usa o nome fornecido ou um padrão
+                displayName: name || 'Master Admin',
             });
         } catch (error: any) {
             // Se não for encontrado, cria um novo usuário
@@ -73,7 +70,7 @@ export async function POST(req: NextRequest) {
     let message = 'Ocorreu um erro desconhecido ao processar sua solicitação.';
     if (error.code === 'auth/email-already-exists') {
       message = 'Este e-mail já está em uso por outra conta.';
-    } else if (error.message.includes('insufficient permission') || error.code === 'auth/configuration-not-found') {
+    } else if (error.message.includes('insufficient permission') || error.code === 'auth/configuration-not-found' || error.message.includes('credential')) {
       message = 'Erro de configuração do servidor: As credenciais do Firebase Admin são inválidas ou não foram encontradas no ambiente. Verifique o arquivo .env.';
     }
     
