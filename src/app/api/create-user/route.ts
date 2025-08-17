@@ -12,19 +12,15 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { email, password, name, role } = body;
 
-    if (!email || !password || !name || !role) {
-      return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes: nome, email, senha e função são necessários.' }, { status: 400 });
-    }
-
-    // Lógica especial para o administrador master
-    if (email.toLowerCase() === 'master@help3.com') {
+    // Lógica especial para o administrador master - VERIFICADA PRIMEIRO
+    if (email && email.toLowerCase() === 'master@help3.com') {
         let userRecord;
         try {
             userRecord = await adminAuth.getUserByEmail(email);
             // Atualiza a senha e o nome se o usuário já existir
             await adminAuth.updateUser(userRecord.uid, {
                 password: 'master123',
-                displayName: name,
+                displayName: name || 'Master Admin', // Usa o nome fornecido ou um padrão
             });
         } catch (error: any) {
             // Se não for encontrado, cria um novo usuário
@@ -32,22 +28,27 @@ export async function POST(req: NextRequest) {
                 userRecord = await adminAuth.createUser({
                     email: email,
                     password: 'master123',
-                    displayName: name,
+                    displayName: name || 'Master Admin',
                 });
             } else {
-                throw error; // Lança outros erros
+                throw error; // Lança outros erros para o bloco catch principal
             }
         }
 
-        // Garante que o perfil no Firestore esteja correto e ativo
+        // Garante que o perfil no Firestore esteja correto e ativo, definindo a role como Admin
         await setDoc(doc(adminDb, 'users', userRecord.uid), {
-            name,
+            name: name || 'Master Admin',
             email,
-            role: 'Admin',
+            role: 'Admin', // Força a role correta
             status: 'Ativo',
         }, { merge: true });
 
         return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Use a senha "master123" para fazer o login.' }, { status: 200 });
+    }
+
+    // Validação para usuários normais
+    if (!email || !password || !name || !role) {
+      return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes: nome, email, senha e função são necessários.' }, { status: 400 });
     }
 
     // Lógica para usuários normais
