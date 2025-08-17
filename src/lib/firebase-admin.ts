@@ -25,7 +25,7 @@ function initializeAdminApp(): App {
     throw new Error('As variáveis de ambiente FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL e GCLOUD_PROJECT (ou NEXT_PUBLIC_FIREBASE_PROJECT_ID) são obrigatórias.');
   }
 
-  // Formata a chave privada, pois as variáveis de ambiente podem escapar os caracteres de nova linha
+  // **CORREÇÃO CRÍTICA:** Formata a chave privada, pois as variáveis de ambiente escapam os caracteres de nova linha
   const formattedPrivateKey = privateKey.replace(/\\n/g, '\n');
   
   try {
