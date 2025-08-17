@@ -1,8 +1,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, doc, setDoc } from 'firebase-admin/firestore';
-import { adminApp, adminAuth, adminDb } from '@/lib/firebase-admin';
+import { adminAuth, adminDb } from '@/lib/firebase-admin';
+import { doc, setDoc } from 'firebase-admin/firestore';
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,36 +10,36 @@ export async function POST(req: NextRequest) {
 
     // Lógica especial para o administrador master - VERIFICADA PRIMEIRO
     if (email && email.toLowerCase() === 'master@help3.com') {
-        let userRecord;
-        try {
-            userRecord = await adminAuth.getUserByEmail(email);
-            // Atualiza a senha e o nome se o usuário já existir
-            await adminAuth.updateUser(userRecord.uid, {
-                password: 'master123',
-                displayName: name || 'Master Admin',
-            });
-        } catch (error: any) {
-            // Se não for encontrado, cria um novo usuário
-            if (error.code === 'auth/user-not-found') {
-                userRecord = await adminAuth.createUser({
-                    email: email,
-                    password: 'master123',
-                    displayName: name || 'Master Admin',
-                });
-            } else {
-                throw error; // Lança outros erros para o bloco catch principal
-            }
+      let userRecord;
+      try {
+        userRecord = await adminAuth.getUserByEmail(email);
+        // Atualiza a senha e o nome se o usuário já existir
+        await adminAuth.updateUser(userRecord.uid, {
+          password: 'master123',
+          displayName: name || 'Master Admin',
+        });
+      } catch (error: any) {
+        // Se não for encontrado, cria um novo usuário
+        if (error.code === 'auth/user-not-found') {
+          userRecord = await adminAuth.createUser({
+            email: email,
+            password: 'master123',
+            displayName: name || 'Master Admin',
+          });
+        } else {
+          throw error; // Lança outros erros para o bloco catch principal
         }
+      }
 
-        // Garante que o perfil no Firestore esteja correto e ativo, definindo a role como Admin
-        await setDoc(doc(adminDb, 'users', userRecord.uid), {
-            name: name || 'Master Admin',
-            email,
-            role: 'Admin', // Força a role correta
-            status: 'Ativo',
-        }, { merge: true });
+      // Garante que o perfil no Firestore esteja correto e ativo, definindo a role como Admin
+      await setDoc(doc(adminDb, 'users', userRecord.uid), {
+        name: name || 'Master Admin',
+        email,
+        role: 'Admin', // Força a role correta
+        status: 'Ativo',
+      }, { merge: true });
 
-        return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Use a senha "master123" para fazer o login.' }, { status: 200 });
+      return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Use a senha "master123" para fazer o login.' }, { status: 200 });
     }
 
     // Validação para usuários normais

@@ -82,7 +82,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   };
 
   const handleRegister = async (values: FormValues) => {
-    const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
+    // No modo de registro, a role 'admin' não é permitida diretamente pelo formulário.
+    // A conta master admin é um caso especial tratado pela API.
+    const registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
     
     try {
         const response = await fetch('/api/create-user', {
@@ -114,7 +116,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
         }
 
         // Para usuários normais, faz o login automaticamente após o cadastro
-        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+        await signInWithEmailAndPassword(auth, values.email, values.password);
         const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
         router.push(destination);
 

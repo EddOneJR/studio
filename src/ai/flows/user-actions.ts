@@ -1,8 +1,9 @@
 
 'use server';
 
+import { doc } from 'firebase/firestore';
 import { adminDb } from '@/lib/firebase-admin';
-import { doc, updateDoc } from 'firebase/firestore';
+import { updateDoc } from 'firebase/firestore';
 
 // A função de criação de usuário foi movida permanentemente para a API Route /api/create-user
 // para garantir a inicialização correta do Firebase Admin e resolver problemas de credenciais.
