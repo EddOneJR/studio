@@ -20,30 +20,45 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail as sendFirebasePasswordResetEmail } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+// A lógica do Firebase foi removida
+// import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail as sendFirebasePasswordResetEmail } from 'firebase/auth';
+// import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Label } from './ui/label';
-import { getUser } from '@/services/userService';
+// import { getUser } from '@/services/userService';
 
 interface UserAuthFormProps {
   mode: 'login' | 'register';
   role: 'client' | 'professional' | 'admin';
 }
 
-// Um schema base que será estendido
-const baseSchema = z.object({
+const loginSchema = z.object({
+  email: z.string().email({ message: 'Por favor, insira um email válido.' }),
+  password: z.string().min(1, { message: 'A senha é obrigatória.' }),
+});
+
+const registerSchema = loginSchema.extend({
+    name: z.string().min(2, { message: 'O nome é obrigatório.' }),
+});
+
+// Define um schema unificado que se adapta ao modo
+const formSchema = z.object({
+  name: z.string().optional(),
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
   password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
+}).refine(data => {
+    if ('mode' in data && data.mode === 'register') {
+        return !!data.name && data.name.length >= 2;
+    }
+    return true;
+}, {
+    message: 'O nome é obrigatório.',
+    path: ['name'],
 });
 
-// Schema de registro que exige o nome
-const registerSchema = baseSchema.extend({
-  name: z.string().min(2, { message: 'O nome é obrigatório.' }),
-});
 
-// Tipo que inclui todos os campos possíveis
-type FormValues = z.infer<typeof baseSchema> & { name?: string };
+type FormValues = z.infer<typeof formSchema> & { mode: 'login' | 'register' };
+
 
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
@@ -52,8 +67,10 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const [resetEmail, setResetEmail] = useState('');
   const { toast } = useToast();
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(mode === 'register' ? registerSchema : baseSchema),
+  const currentSchema = mode === 'register' ? registerSchema : loginSchema;
+
+  const form = useForm<z.infer<typeof currentSchema>>({
+    resolver: zodResolver(currentSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -62,133 +79,24 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   });
 
   const handlePasswordReset = async () => {
-    if (!resetEmail) {
-      toast({ title: "Por favor, insira seu e-mail.", variant: "destructive" });
-      return;
-    }
-    setIsLoading(true);
-    try {
-      await sendFirebasePasswordResetEmail(auth, resetEmail);
-      toast({ title: "E-mail enviado!", description: "Verifique sua caixa de entrada para redefinir sua senha." });
-      setIsForgotPasswordOpen(false);
-      setResetEmail('');
-    } catch (error: any) {
-      let errorMessage = "Ocorreu um erro desconhecido.";
-       if (error.code === 'auth/user-not-found') {
-            errorMessage = 'Nenhum usuário encontrado com este e-mail.';
-        }
-      toast({ title: "Erro ao enviar e-mail", description: errorMessage, variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-    }
+     toast({ title: "Serviço Indisponível", description: "A redefinição de senha está temporariamente desativada.", variant: "destructive" });
   };
 
-  const handleRegister = async (values: FormValues) => {
-    // A role 'admin' é tratada pelo email especial na API, aqui definimos o padrão
-    const registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
-    
-    try {
-        const response = await fetch('/api/create-user', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: values.name,
-            email: values.email,
-            password: values.password,
-            role: registrationRole,
-          }),
-        });
-        
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.message || 'Falha ao criar usuário.');
-        }
-
-        toast({
-            title: "Conta Criada!",
-            description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
-        });
-        
-        // Se for o admin master, apenas redireciona para a página de login para usar a nova senha
-        if(values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
-            router.push('/login');
-            return;
-        }
-
-        // Para usuários normais, faz o login automaticamente após o cadastro
-        await signInWithEmailAndPassword(auth, values.email, values.password);
-        const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
-        router.push(destination);
-
-    } catch (error: any) {
-        toast({
-            title: "Erro ao cadastrar",
-            description: error.message,
-            variant: "destructive",
-        });
-    }
+  const handleRegister = async (values: z.infer<typeof registerSchema>) => {
+     toast({ title: "Serviço Indisponível", description: "O cadastro de novos usuários está temporariamente desativado.", variant: "destructive" });
   }
 
-  const handleLogin = async (values: FormValues) => {
-    try {
-        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
-        
-        const userProfile = await getUser(userCredential.user.uid);
-
-        if (!userProfile) {
-            await signOut(auth);
-            toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados.", variant: "destructive" });
-            return;
-        }
-
-        if (userProfile.status !== 'Ativo') {
-            await signOut(auth);
-            toast({ title: "Acesso Negado", description: `Sua conta está com o status "${userProfile.status}".`, variant: "destructive" });
-            return;
-        }
-        
-        // Lógica de redirecionamento baseada na função do usuário no banco de dados
-        let destination = '';
-        if (userProfile.role === 'Admin') {
-            destination = '/admin/dashboard';
-        } else if (userProfile.role === 'Cliente') {
-            destination = '/client/dashboard';
-        } else if (userProfile.role === 'Profissional') {
-            destination = '/professional/dashboard';
-        } else {
-            await signOut(auth);
-            toast({ title: "Erro no Login", description: "Função de usuário desconhecida.", variant: "destructive" });
-            return;
-        }
-
-        // Verifica se a aba de login corresponde à função, exceto para admin que pode logar de qualquer lugar
-        const selectedRole = role === 'client' ? 'Cliente' : 'Profissional';
-        if (userProfile.role !== 'Admin' && userProfile.role !== selectedRole) {
-             await signOut(auth);
-             toast({ title: "Acesso Negado", description: `Este usuário é um '${userProfile.role}'. Por favor, use a aba correta.`, variant: "destructive" });
-            return;
-        }
-
-        toast({ title: "Login realizado com sucesso!" });
-        router.push(destination);
-
-    } catch (error: any) {
-        let errorMessage = "E-mail ou senha inválidos.";
-        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-            errorMessage = "Credenciais inválidas. Verifique seu e-mail e senha.";
-        }
-        toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });
-    }
+  const handleLogin = async (values: z.infer<typeof loginSchema>) => {
+    toast({ title: "Serviço Indisponível", description: "O login está temporariamente desativado.", variant: "destructive" });
   }
 
-  async function onSubmit(values: FormValues) {
+  async function onSubmit(values: z.infer<typeof currentSchema>) {
     setIsLoading(true);
-    if (mode === 'register') {
-      await handleRegister(values);
-    } else {
-      await handleLogin(values);
-    }
+    toast({
+        title: "Serviço Indisponível",
+        description: "A autenticação está temporariamente desativada.",
+        variant: "destructive",
+    });
     setIsLoading(false);
   }
 
