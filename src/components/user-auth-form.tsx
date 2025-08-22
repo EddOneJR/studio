@@ -40,6 +40,8 @@ const registerSchema = loginSchema.extend({
     name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
+type FormValues = z.infer<typeof registerSchema>;
+
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -48,7 +50,6 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const { toast } = useToast();
 
   const currentSchema = mode === 'register' ? registerSchema : loginSchema;
-  type FormValues = z.infer<typeof currentSchema>;
 
   const form = useForm<FormValues>({
     resolver: zodResolver(currentSchema),
@@ -114,7 +115,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
         }
 
         // Para usuários normais, faz o login automaticamente após o cadastro
-        await signInWithEmailAndPassword(auth, values.email, values.password);
+        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
         const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
         router.push(destination);
 
