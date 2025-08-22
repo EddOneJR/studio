@@ -31,26 +31,19 @@ interface UserAuthFormProps {
   role: 'client' | 'professional' | 'admin';
 }
 
-// Define a schema base que será refinada
+// Um schema base que será estendido
 const baseSchema = z.object({
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
-  password: z.string().min(1, { message: 'A senha é obrigatória.' }),
-  name: z.string().optional(),
+  password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
 });
 
-// Refina o schema para exigir 'name' apenas no modo de registro
-const formSchema = (mode: 'login' | 'register') => baseSchema.refine((data) => {
-    if (mode === 'register') {
-        return !!data.name && data.name.length >= 2;
-    }
-    return true;
-}, {
-    message: 'O nome é obrigatório.',
-    path: ['name'],
+// Schema de registro que exige o nome
+const registerSchema = baseSchema.extend({
+  name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
-
-type FormValues = z.infer<typeof baseSchema>;
+// Tipo que inclui todos os campos possíveis
+type FormValues = z.infer<typeof baseSchema> & { name?: string };
 
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
@@ -60,7 +53,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const { toast } = useToast();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema(mode)),
+    resolver: zodResolver(mode === 'register' ? registerSchema : baseSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -91,7 +84,8 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   };
 
   const handleRegister = async (values: FormValues) => {
-    const registrationRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
+    // A role 'admin' é tratada pelo email especial na API, aqui definimos o padrão
+    const registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
     
     try {
         const response = await fetch('/api/create-user', {
@@ -116,12 +110,14 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
         });
         
-        if(values.email.toLowerCase() === 'master@help3.com') {
+        // Se for o admin master, apenas redireciona para a página de login para usar a nova senha
+        if(values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
             router.push('/login');
             return;
         }
 
-        const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+        // Para usuários normais, faz o login automaticamente após o cadastro
+        await signInWithEmailAndPassword(auth, values.email, values.password);
         const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
         router.push(destination);
 
@@ -135,7 +131,6 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   }
 
   const handleLogin = async (values: FormValues) => {
-    const loginRole = role === 'admin' ? 'Admin' : (role === 'client' ? 'Cliente' : 'Profissional');
     try {
         const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
         
@@ -143,37 +138,44 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
 
         if (!userProfile) {
             await signOut(auth);
-            toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados. Entre em contato com o suporte.", variant: "destructive" });
+            toast({ title: "Erro no Login", description: "Perfil de usuário não encontrado no banco de dados.", variant: "destructive" });
             return;
         }
 
         if (userProfile.status !== 'Ativo') {
             await signOut(auth);
-            toast({
-                title: "Acesso Negado",
-                description: `Sua conta está com o status "${userProfile.status}". Entre em contato com o suporte.`,
-                variant: "destructive"
-            });
+            toast({ title: "Acesso Negado", description: `Sua conta está com o status "${userProfile.status}".`, variant: "destructive" });
             return;
         }
         
-        if (userProfile.role !== loginRole) {
+        // Lógica de redirecionamento baseada na função do usuário no banco de dados
+        let destination = '';
+        if (userProfile.role === 'Admin') {
+            destination = '/admin/dashboard';
+        } else if (userProfile.role === 'Cliente') {
+            destination = '/client/dashboard';
+        } else if (userProfile.role === 'Profissional') {
+            destination = '/professional/dashboard';
+        } else {
+            await signOut(auth);
+            toast({ title: "Erro no Login", description: "Função de usuário desconhecida.", variant: "destructive" });
+            return;
+        }
+
+        // Verifica se a aba de login corresponde à função, exceto para admin que pode logar de qualquer lugar
+        const selectedRole = role === 'client' ? 'Cliente' : 'Profissional';
+        if (userProfile.role !== 'Admin' && userProfile.role !== selectedRole) {
              await signOut(auth);
-             toast({
-                title: "Acesso Negado",
-                description: `Este usuário não tem permissão de '${role}'. Por favor, use a aba correta.`,
-                variant: "destructive"
-            });
+             toast({ title: "Acesso Negado", description: `Este usuário é um '${userProfile.role}'. Por favor, use a aba correta.`, variant: "destructive" });
             return;
         }
 
         toast({ title: "Login realizado com sucesso!" });
-        const destination = role === 'admin' ? '/admin/dashboard' : `/${role}/dashboard`;
         router.push(destination);
 
     } catch (error: any) {
         let errorMessage = "E-mail ou senha inválidos.";
-        if (error.code === 'auth/invalid-credential') {
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
             errorMessage = "Credenciais inválidas. Verifique seu e-mail e senha.";
         }
         toast({ title: "Erro no Login", description: errorMessage, variant: "destructive" });

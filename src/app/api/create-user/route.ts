@@ -9,22 +9,22 @@ export async function POST(req: NextRequest) {
     const { email, password, name, role } = body;
 
     // Lógica especial para o administrador master - VERIFICADA PRIMEIRO
-    if (email && email.toLowerCase() === 'master@help3.com') {
+    if (email && email.toLowerCase() === 'jjuniorfla2@gmail.com') {
       let userRecord;
       try {
         userRecord = await adminAuth.getUserByEmail(email);
         // Atualiza a senha e o nome se o usuário já existir
         await adminAuth.updateUser(userRecord.uid, {
-          password: 'master123',
-          displayName: name || 'Master Admin',
+          password: '32785017',
+          displayName: 'master',
         });
       } catch (error: any) {
         // Se não for encontrado, cria um novo usuário
         if (error.code === 'auth/user-not-found') {
           userRecord = await adminAuth.createUser({
             email: email,
-            password: 'master123',
-            displayName: name || 'Master Admin',
+            password: '32785017',
+            displayName: 'master',
           });
         } else {
           throw error; // Lança outros erros para o bloco catch principal
@@ -33,19 +33,23 @@ export async function POST(req: NextRequest) {
 
       // Garante que o perfil no Firestore esteja correto e ativo, definindo a role como Admin
       await setDoc(doc(adminDb, 'users', userRecord.uid), {
-        name: name || 'Master Admin',
+        name: 'master',
         email,
         role: 'Admin', // Força a role correta
         status: 'Ativo',
       }, { merge: true });
 
-      return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Use a senha "master123" para fazer o login.' }, { status: 200 });
+      return NextResponse.json({ success: true, message: 'Conta de administrador master configurada. Use a senha fornecida para fazer o login.' }, { status: 200 });
     }
 
     // Validação para usuários normais
     if (!email || !password || !name || !role) {
       return NextResponse.json({ success: false, message: 'Campos obrigatórios ausentes: nome, email, senha e função são necessários.' }, { status: 400 });
     }
+     if (role === 'Admin') {
+        return NextResponse.json({ success: false, message: 'A criação de administradores só pode ser feita pelo painel de controle.' }, { status: 403 });
+    }
+
 
     // Lógica para usuários normais
     const userRecord = await adminAuth.createUser({
