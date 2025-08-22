@@ -31,16 +31,26 @@ interface UserAuthFormProps {
   role: 'client' | 'professional' | 'admin';
 }
 
-const loginSchema = z.object({
+// Define a schema base que será refinada
+const baseSchema = z.object({
   email: z.string().email({ message: 'Por favor, insira um email válido.' }),
   password: z.string().min(1, { message: 'A senha é obrigatória.' }),
+  name: z.string().optional(),
 });
 
-const registerSchema = loginSchema.extend({
-    name: z.string().min(2, { message: 'O nome é obrigatório.' }),
+// Refina o schema para exigir 'name' apenas no modo de registro
+const formSchema = (mode: 'login' | 'register') => baseSchema.refine((data) => {
+    if (mode === 'register') {
+        return !!data.name && data.name.length >= 2;
+    }
+    return true;
+}, {
+    message: 'O nome é obrigatório.',
+    path: ['name'],
 });
 
-type FormValues = z.infer<typeof registerSchema>;
+
+type FormValues = z.infer<typeof baseSchema>;
 
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
@@ -49,10 +59,8 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const [resetEmail, setResetEmail] = useState('');
   const { toast } = useToast();
 
-  const currentSchema = mode === 'register' ? registerSchema : loginSchema;
-
   const form = useForm<FormValues>({
-    resolver: zodResolver(currentSchema),
+    resolver: zodResolver(formSchema(mode)),
     defaultValues: {
       name: '',
       email: '',
@@ -90,7 +98,7 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: (values as z.infer<typeof registerSchema>).name,
+            name: values.name,
             email: values.email,
             password: values.password,
             role: registrationRole,
@@ -108,13 +116,11 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
             description: result.message || "Seu cadastro foi realizado com sucesso. Faça o login para continuar.",
         });
         
-        // Se for o admin master, apenas redireciona para a página de login para usar a nova senha
         if(values.email.toLowerCase() === 'master@help3.com') {
             router.push('/login');
             return;
         }
 
-        // Para usuários normais, faz o login automaticamente após o cadastro
         const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
         const destination = registrationRole === 'Cliente' ? '/client/dashboard' : '/professional/dashboard';
         router.push(destination);
