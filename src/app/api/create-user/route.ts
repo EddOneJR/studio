@@ -12,14 +12,15 @@ export async function POST(req: NextRequest) {
     if (email && email.toLowerCase() === 'jjuniorfla2@gmail.com') {
       let userRecord;
       try {
+        // Tenta buscar o usuário pelo email
         userRecord = await adminAuth.getUserByEmail(email);
-        // Atualiza a senha e o nome se o usuário já existir
+        // Se o usuário já existe, atualiza a senha e o nome
         await adminAuth.updateUser(userRecord.uid, {
           password: '32785017',
           displayName: 'master',
         });
       } catch (error: any) {
-        // Se não for encontrado, cria um novo usuário
+        // Se o usuário não for encontrado, cria um novo
         if (error.code === 'auth/user-not-found') {
           userRecord = await adminAuth.createUser({
             email: email,
@@ -27,15 +28,16 @@ export async function POST(req: NextRequest) {
             displayName: 'master',
           });
         } else {
-          throw error; // Lança outros erros para o bloco catch principal
+          // Lança outros erros para o bloco catch principal
+          throw error; 
         }
       }
 
-      // Garante que o perfil no Firestore esteja correto e ativo, definindo a role como Admin
+      // Garante que o perfil no Firestore esteja correto e ativo, definindo o papel como Admin
       await setDoc(doc(adminDb, 'users', userRecord.uid), {
         name: 'master',
         email,
-        role: 'Admin', // Força a role correta
+        role: 'Admin', // Força o papel correto
         status: 'Ativo',
       }, { merge: true });
 
