@@ -37,6 +37,16 @@ export default function LoginPage() {
           </Link>
           .
         </p>
+         <p className="px-8 text-center text-sm text-muted-foreground mt-2">
+          É um administrador?{' '}
+          <Link
+            href="/admin/login"
+            className="underline underline-offset-4 hover:text-primary"
+          >
+            Acesse aqui
+          </Link>
+          .
+        </p>
     </div>
   );
 }

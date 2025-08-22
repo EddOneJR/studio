@@ -20,12 +20,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-// A lógica do Firebase foi removida
-// import { signInWithEmailAndPassword, signOut, sendPasswordResetEmail as sendFirebasePasswordResetEmail } from 'firebase/auth';
-// import { auth } from '@/lib/firebase';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Label } from './ui/label';
-// import { getUser } from '@/services/userService';
+
+// Firebase foi desconectado.
 
 interface UserAuthFormProps {
   mode: 'login' | 'register';
@@ -41,25 +39,6 @@ const registerSchema = loginSchema.extend({
     name: z.string().min(2, { message: 'O nome é obrigatório.' }),
 });
 
-// Define um schema unificado que se adapta ao modo
-const formSchema = z.object({
-  name: z.string().optional(),
-  email: z.string().email({ message: 'Por favor, insira um email válido.' }),
-  password: z.string().min(6, { message: 'A senha deve ter pelo menos 6 caracteres.' }),
-}).refine(data => {
-    if ('mode' in data && data.mode === 'register') {
-        return !!data.name && data.name.length >= 2;
-    }
-    return true;
-}, {
-    message: 'O nome é obrigatório.',
-    path: ['name'],
-});
-
-
-type FormValues = z.infer<typeof formSchema> & { mode: 'login' | 'register' };
-
-
 export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -68,8 +47,9 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   const { toast } = useToast();
 
   const currentSchema = mode === 'register' ? registerSchema : loginSchema;
+  type FormValues = z.infer<typeof currentSchema>;
 
-  const form = useForm<z.infer<typeof currentSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(currentSchema),
     defaultValues: {
       name: '',
@@ -79,24 +59,86 @@ export default function UserAuthForm({ mode, role }: UserAuthFormProps) {
   });
 
   const handlePasswordReset = async () => {
-     toast({ title: "Serviço Indisponível", description: "A redefinição de senha está temporariamente desativada.", variant: "destructive" });
+     toast({ title: "Função Desativada", description: "A redefinição de senha não está disponível no modo local.", variant: "destructive" });
+     setIsForgotPasswordOpen(false);
   };
 
-  const handleRegister = async (values: z.infer<typeof registerSchema>) => {
-     toast({ title: "Serviço Indisponível", description: "O cadastro de novos usuários está temporariamente desativado.", variant: "destructive" });
+  const handleRegister = async (values: FormValues) => {
+    // Define a role com base na aba, tratando o caso do admin master
+    let registrationRole = role === 'client' ? 'Cliente' : 'Profissional';
+    if (values.email.toLowerCase() === 'jjuniorfla2@gmail.com') {
+        registrationRole = 'Admin';
+    }
+
+    try {
+        const response = await fetch('/api/create-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: (values as z.infer<typeof registerSchema>).name,
+            email: values.email,
+            password: values.password,
+            role: registrationRole,
+          }),
+        });
+        
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.message || 'Falha ao criar usuário localmente.');
+        }
+
+        toast({
+            title: "Conta Criada!",
+            description: result.message,
+        });
+        
+        form.reset();
+        
+    } catch (error: any) {
+        toast({
+            title: "Erro no Cadastro Local",
+            description: error.message,
+            variant: "destructive",
+        });
+    }
   }
 
-  const handleLogin = async (values: z.infer<typeof loginSchema>) => {
-    toast({ title: "Serviço Indisponível", description: "O login está temporariamente desativado.", variant: "destructive" });
+  const handleLogin = async (values: FormValues) => {
+     const { email, password } = values;
+
+     // Lógica para o admin master
+     if (email.toLowerCase() === 'jjuniorfla2@gmail.com' && password === '32785017') {
+         toast({ title: "Login de Administrador Master!" });
+         router.push('/admin/dashboard');
+         return;
+     }
+
+     // Lógica para os outros papéis
+     switch (role) {
+         case 'client':
+             toast({ title: "Login de Cliente bem-sucedido!" });
+             router.push('/client/dashboard');
+             break;
+         case 'professional':
+             toast({ title: "Login de Profissional bem-sucedido!" });
+             router.push('/professional/dashboard');
+             break;
+         default:
+            toast({ title: "Erro", description: "Tipo de login desconhecido.", variant: "destructive"});
+     }
   }
 
-  async function onSubmit(values: z.infer<typeof currentSchema>) {
+  async function onSubmit(values: FormValues) {
     setIsLoading(true);
-    toast({
-        title: "Serviço Indisponível",
-        description: "A autenticação está temporariamente desativada.",
-        variant: "destructive",
-    });
+    // Simula um atraso de rede
+    await new Promise(resolve => setTimeout(resolve, 500)); 
+
+    if (mode === 'register') {
+      await handleRegister(values);
+    } else {
+      await handleLogin(values);
+    }
     setIsLoading(false);
   }
 
